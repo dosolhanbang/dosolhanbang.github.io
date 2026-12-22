@@ -235,6 +235,8 @@ main{padding:10px 10px 0}
 .xtable td.xp{background:var(--p-bg);color:var(--p);font-weight:900}
 .xtable td.xp b{display:inline-block;background:var(--p);color:#fff;border-radius:5px;padding:2px 5px;font-size:13px;line-height:1.15}
 .xtable td.xl{background:var(--l-bg);color:var(--l);font-weight:900}
+.xtable td.xw{background:#E8F4EC;color:#1B6E3A;font-size:11px;font-weight:900}
+.xtable td.xwo{background:#EDE9FE;color:#5B21B6;font-size:10px;font-weight:900;line-height:1.1}
 .xtable td.dangcol{font-weight:900;color:var(--teal-d);background:#F2FAF8}
 .xtable td.xn{text-align:left;font-size:11px;color:#475F5D;padding:5px 5px;word-break:break-word;line-height:1.25}
 
@@ -1111,6 +1113,8 @@ function dayChangesHtml(key, d, m, docs, tpl){
       var hasDocNote = manNote && (manNote.indexOf(dc.id+'과 연차')>=0 || manNote.indexOf(dc.id+'과 휴진')>=0 || manNote.indexOf(dc.id+'과 야진')>=0 || manNote.indexOf(dc.id+'과 진료')>=0);
       if(hasDocNote) return;
       if(act==='L') tags.push('<span class="ntag lv">'+esc(docLabel(dc.id))+' 연차</span>');
+      else if(act==='W' && base!=='W') tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 병동</span>');
+      else if(act==='WO' && base!=='WO') tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 병동+외래</span>');
       else if(base==='P' && act!=='P') tags.push('<span class="ntag np">'+esc(docLabel(dc.id))+' 야진휴무</span>');
       else if(base!=='P' && act==='P') tags.push('<span class="ntag ap">'+esc(docLabel(dc.id))+' 야진 추가</span>');
       else if(!base && act==='O') tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 주간 추가</span>');
@@ -1177,8 +1181,8 @@ function renderCal(key){
         '</button>';
     }else{
       var fid=ui.filter, v=dayc[fid]||'';
-      var fcl = v==='P'?' vp':v==='O'?' vo':v==='L'?' vl':' vx';
-      var lbl = v==='P'?'야간':v==='O'?'주간':v==='L'?'연차':'휴무';
+      var fcl = v==='P'?' vp':v==='O'?' vo':v==='L'?' vl':v==='W'?' vo':v==='WO'?' vo':' vx';
+      var lbl = v==='P'?'야간':v==='O'?'주간':v==='L'?'연차':v==='W'?'병동':v==='WO'?'병동+외래':'휴무';
       var fdang = (dang===fid) ? '<span class="fdang">당직</span>' : '';
       html += '<button type="button" class="cell fcell'+wcl+fcl+sel+'" data-day="'+day+'">'+
         '<div class="dn">'+day+'</div>'+
@@ -1199,7 +1203,7 @@ function renderDetail(key, day){
   var rows='';
   activeDocs().forEach(function(d){
     var v=dayc[d.id]||'';
-    var badge = v==='P' ? '<span class="tag tp">야 · 야간</span>' : v==='O' ? '<span class="tag to">주 · 주간</span>' : v==='L' ? '<span class="tag tl">휴진/연차</span>' : '<span class="tag tx">휴무</span>';
+    var badge = v==='P' ? '<span class="tag tp">야 · 야간</span>' : v==='O' ? '<span class="tag to">주 · 주간</span>' : v==='L' ? '<span class="tag tl">휴진/연차</span>' : v==='W' ? '<span class="tag to">병동</span>' : v==='WO' ? '<span class="tag to">병동+외래</span>' : '<span class="tag tx">휴무</span>';
     rows += '<div class="dd-row"><span class="dd-name"><b>'+esc(docLabel(d.id))+'</b></span>'+badge+'</div>';
   });
   var dang = m && m.dang ? m.dang[day] : '';
@@ -1240,8 +1244,8 @@ function renderTable(key){
     html+='<tr class="'+rcls+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
     docs.forEach(function(dc){
       var v=dayc[dc.id]||'';
-      var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':'';
-      html+='<td class="xc '+cls+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':'')+'</td>';
+      var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':v==='W'?'xw':v==='WO'?'xwo':'';
+      html+='<td class="xc '+cls+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':v==='W'?'병동':v==='WO'?'병+외':'')+'</td>';
     });
     html+='<td class="xd dangcol">'+esc((m && m.dang && m.dang[d])||'')+'</td>';
     html+='<td class="xn">'+dayChangesHtml(key, d, m, docs, tpl)+'</td></tr>';
@@ -1655,8 +1659,8 @@ function renderAdminDays(key){
     html+='<tr class="'+rcls+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
     docs.forEach(function(dc){
       var v=dayc[dc.id]||'';
-      var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':'';
-      html+='<td class="xc edcell '+cls+'" data-day="'+d+'" data-doc="'+esc(dc.id)+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':'')+'</td>';
+      var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':v==='W'?'xw':v==='WO'?'xwo':'';
+      html+='<td class="xc edcell '+cls+'" data-day="'+d+'" data-doc="'+esc(dc.id)+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':v==='W'?'병동':v==='WO'?'병+외':'')+'</td>';
     });
     html+='<td class="xd dangcol"><select class="eds" data-day="'+d+'"'+(locked?' disabled':'')+'>'+
       '<option value="">—</option>'+rosterAll().map(function(r){ return '<option value="'+esc(r.id)+'"'+(r.id===dang?' selected':'')+'>'+esc(r.id)+'</option>'; }).join('')+
@@ -1837,13 +1841,13 @@ $('admDays').addEventListener('click', function(e){
     var day=+td.dataset.day, doc=td.dataset.doc;
     var m=ensureMonth(key);
     m.cells[day]=m.cells[day]||{};
-    var order=['','O','P'];
+    var order=(doc==='6')?['','O','P','W','WO']:['','O','P'];
     var cur=m.cells[day][doc]||'';
     var nxt=order[(order.indexOf(cur)+1)%order.length];
     if(nxt) m.cells[day][doc]=nxt; else delete m.cells[day][doc];
     saveMonth(key);
-    td.className='xc edcell'+(nxt==='P'?' xp':nxt==='O'?' xo':nxt==='L'?' xl':'');
-    td.innerHTML = nxt==='P'?'<b>야</b>':nxt==='O'?'주':nxt==='L'?'연':'';
+    td.className='xc edcell'+(nxt==='P'?' xp':nxt==='O'?' xo':nxt==='L'?' xl':nxt==='W'?' xw':nxt==='WO'?' xwo':'');
+    td.innerHTML = nxt==='P'?'<b>야</b>':nxt==='O'?'주':nxt==='L'?'연':nxt==='W'?'병동':nxt==='WO'?'병+외':'';
     if(cur==='L' || nxt==='L') {}
     return;
   }

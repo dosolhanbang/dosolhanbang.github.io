@@ -1767,20 +1767,25 @@ $('btnTpl').onclick=function(){
       return '<button type="button" class="tpl-chip'+(t.id===draft.id?' on':'')+'" data-tid="'+esc(t.id)+'">'+esc(t.name)+(t.id===S.settings.activeTemplateId?' ✓':'')+'</button>';
     }).join('')+'<button type="button" class="tpl-chip" id="tplNew">+ 새 기본폼</button></div>';
     html+='<input class="reason" id="tplName" type="text" maxlength="20" placeholder="기본폼 이름" value="'+esc(draft.name)+'">';
-    html+='<div style="max-height:42vh;overflow-y:auto;border:1px solid #E6F0EE;border-radius:12px;padding:4px 10px">';
+    html+='<div class="tblwrap" style="margin-top:8px"><table class="xtable edtbl"><thead><tr><th>요일</th>';
+    docs.forEach(function(d){ html+='<th><b>'+esc(docLabel(d.id))+'</b></th>'; });
+    html+='<th>당</th></tr></thead><tbody>';
     [1,2,3,4,5,6,0].forEach(function(wd){
       var wds=String(wd), rule=(draft.days && draft.days[wds]) || {cells:{},dang:''};
-      var wcls = wd===0?' sun':(wd===6?' sat':'');
-      html+='<div class="tpl-day"><div class="tpl-dh'+wcls+'"><span>'+WD_KO[wd]+'요일</span>'+
-        '<label style="font-size:12px;color:var(--muted);font-weight:800">당직 <select class="dsel tpl-dang" data-wd="'+wds+'">'+dangOptions(rule.dang||'')+'</select></label></div>'+
-        '<div class="tpl-cells">'+docs.map(function(dc){
-          var v=(rule.cells && rule.cells[dc.id])||'';
-          var cls=v==='P'?' xP':v==='O'?' xO':v==='L'?' xL':'';
-          return '<button type="button" class="cbtn'+cls+' tpl-c" data-wd="'+wds+'" data-doc="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>'+(v==='P'?'야':v==='O'?'주':'휴무')+'</span></button>';
-        }).join('')+'</div></div>';
+      var rcls = wd===0?'sunrow':(wd===6?'satrow':'');
+      var wcls = wd===0?'sun':(wd===6?'sat':'');
+      html+='<tr class="'+rcls+'"><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
+      docs.forEach(function(dc){
+        var v=(rule.cells && rule.cells[dc.id])||'';
+        var cls=v==='P'?'xp':v==='O'?'xo':'';
+        html+='<td class="xc edcell tpl-c '+cls+'" data-wd="'+wds+'" data-doc="'+esc(dc.id)+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':'')+'</td>';
+      });
+      html+='<td class="xd dangcol"><select class="eds tpl-dang" data-wd="'+wds+'">'+
+        '<option value="">—</option>'+rosterAll().map(function(r){ return '<option value="'+esc(r.id)+'"'+(r.id===(rule.dang||'')?' selected':'')+'>'+esc(r.id)+'</option>'; }).join('')+
+        '</select></td></tr>';
     });
-    html+='</div>';
-    html+='<div class="hintline">저장하면 현재 기본폼으로 선택되며, <b>[✅ 완료]가 눌리지 않은 이후 달</b>에만 자동 반영돼요. 완료된 달은 바뀌지 않습니다.</div>';
+    html+='</tbody></table></div>';
+    html+='<div class="hintline">칸을 탭하면 <b>휴무 → 주 → 야</b>로 바뀝니다. 저장 시 <b>완료되지 않은 이후 달</b>에만 자동 반영돼요.</div>';
     html+='<div class="sheet-actions">'+
       (S.settings.templates.length>1 ? '<button type="button" class="btn2 danger" id="tplDel">삭제</button>' : '<button type="button" class="btn2" id="tplCancel">닫기</button>')+
       '<button type="button" class="primary" id="tplSave">기본폼 저장 및 적용</button></div>';
@@ -1797,15 +1802,15 @@ $('btnTpl').onclick=function(){
         draw();
       }
     };
-    $('sheetBody').querySelectorAll('button.tpl-c').forEach(function(btn){
-      btn.onclick=function(){
-        var wd=btn.dataset.wd, doc=btn.dataset.doc;
+    $('sheetBody').querySelectorAll('td.tpl-c').forEach(function(td){
+      td.onclick=function(){
+        var wd=td.dataset.wd, doc=td.dataset.doc;
         draft.days[wd]=draft.days[wd]||{cells:{},dang:''};
         var order=['','O','P'], cur=draft.days[wd].cells[doc]||'';
         var nxt=order[(order.indexOf(cur)+1)%order.length];
         if(nxt) draft.days[wd].cells[doc]=nxt; else delete draft.days[wd].cells[doc];
-        btn.className='cbtn tpl-c'+(nxt==='P'?' xP':nxt==='O'?' xO':'');
-        btn.querySelector('span').textContent = nxt==='P'?'야':nxt==='O'?'주':'휴무';
+        td.className='xc edcell tpl-c'+(nxt==='P'?' xp':nxt==='O'?' xo':'');
+        td.innerHTML = nxt==='P'?'<b>야</b>':nxt==='O'?'주':'';
       };
     });
     $('sheetBody').querySelectorAll('select.tpl-dang').forEach(function(sel){

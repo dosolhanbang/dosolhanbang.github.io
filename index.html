@@ -1120,6 +1120,8 @@ function dayChangesHtml(key, d, m, docs, tpl){
   var tRule=(tpl.days && tpl.days[String(wd)]) || {cells:{}};
   var tCells=tRule.cells || {};
   var manNote = (m.notes && m.notes[d]) ? m.notes[d].trim() : '';
+  if(manNote) return '<span class="nman">'+esc(manNote)+'</span>';
+  if(m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='') return '';
   var tags=[];
   if(!hol){
     docs.forEach(function(dc){
@@ -1908,7 +1910,7 @@ $('admDays').addEventListener('click', function(e){
       saveMonth(key); closeSheet(); renderAdminDays(key);
     };
     $('noteClr').onclick=function(){
-      delete m2.notes[d2];
+      m2.notes[d2]='';
       saveMonth(key); closeSheet(); renderAdminDays(key);
     };
   }

@@ -777,6 +777,8 @@ var K_REQ = 'dosol_req_';
 var K_REC = 'dosol_rec_';
 var SS_WHO = 'dosol_who';
 var SS_TAB = 'dosol_tab';
+var SS_SCH_MON = 'dosol_sch_mon';
+var SS_ADM_MON = 'dosol_adm_mon';
 
 var WD_KO = ['일','월','화','수','목','금','토'];
 var HOLIDAYS = {
@@ -931,6 +933,10 @@ try{
   if(sw) ui.reqWho = sw;
   var st = sessionStorage.getItem(SS_TAB);
   if(st && (st==='schedule'||st==='request'||st==='admin')) ui.tab = st;
+  var ssm = sessionStorage.getItem(SS_SCH_MON);
+  if(ssm && /^\d{4}-\d{2}$/.test(ssm)) ui.schMonth = ssm;
+  var sam = sessionStorage.getItem(SS_ADM_MON);
+  if(sam && /^\d{4}-\d{2}$/.test(sam)) ui.admMonth = sam;
 }catch(e){}
 
 /* ---------- 토스트 / 시트 ---------- */
@@ -1669,8 +1675,29 @@ $('tabs').addEventListener('click', function(e){
   try{ sessionStorage.setItem(SS_TAB, ui.tab); }catch(err){}
   render();
 });
-$('schPrev').onclick=function(){ ui.schMonth=addMonths(ui.schMonth,-1); ui.detailDay=null; renderSchedule(); };
-$('schNext').onclick=function(){ ui.schMonth=addMonths(ui.schMonth,1); ui.detailDay=null; renderSchedule(); };
+(function(){
+  var lastTap=0, lastX=0, lastY=0;
+  function goAdmin(){
+    ui.admMonth=ui.schMonth;
+    ui.tab='admin';
+    try{ sessionStorage.setItem(SS_TAB, 'admin'); sessionStorage.setItem(SS_ADM_MON, ui.admMonth); }catch(err){}
+    render();
+    if(!ui.adminUnlocked && $('pinInput')) setTimeout(function(){ $('pinInput').focus(); }, 60);
+    toast('⚙️ 대표 편집으로 이동했어요');
+  }
+  $('tab-schedule').addEventListener('click', function(e){
+    if(e.target.closest('button, select, input, a')) return;
+    var now=Date.now(), dx=Math.abs((e.clientX||0)-lastX), dy=Math.abs((e.clientY||0)-lastY);
+    if(now-lastTap < 330 && dx < 32 && dy < 32){
+      lastTap=0;
+      goAdmin();
+      return;
+    }
+    lastTap=now; lastX=e.clientX||0; lastY=e.clientY||0;
+  });
+})();
+$('schPrev').onclick=function(){ ui.schMonth=addMonths(ui.schMonth,-1); ui.detailDay=null; try{ sessionStorage.setItem(SS_SCH_MON, ui.schMonth); }catch(e){} renderSchedule(); };
+$('schNext').onclick=function(){ ui.schMonth=addMonths(ui.schMonth,1); ui.detailDay=null; try{ sessionStorage.setItem(SS_SCH_MON, ui.schMonth); }catch(e){} renderSchedule(); };
 $('viewSeg').addEventListener('click', function(e){
   var b=e.target.closest('button[data-v]'); if(!b) return;
   ui.view=b.dataset.v; renderSchedule();
@@ -1796,8 +1823,8 @@ function tryUnlock(){
 $('pinOpen').onclick=tryUnlock;
 $('pinInput').addEventListener('keydown', function(e){ if(e.key==='Enter') tryUnlock(); });
 
-$('admPrev').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,-1); renderAdmin(); };
-$('admNext').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,1); renderAdmin(); };
+$('admPrev').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,-1); try{ sessionStorage.setItem(SS_ADM_MON, ui.admMonth); }catch(e){} renderAdmin(); };
+$('admNext').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,1); try{ sessionStorage.setItem(SS_ADM_MON, ui.admMonth); }catch(e){} renderAdmin(); };
 
 $('admDays').addEventListener('click', function(e){
   var key=ui.admMonth;

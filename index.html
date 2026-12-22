@@ -605,18 +605,9 @@ main{padding:10px 10px 0}
         <div class="lockbar" id="admLockBar"></div>
 
         <div class="card adm-tools">
-          <div class="ppd-row">
-            <span>하루 야간(P) 인원</span>
-            <div class="ppd-ctrl">
-              <button type="button" id="ppdMinus">−</button>
-              <b id="ppdVal">3</b>
-              <button type="button" id="ppdPlus">+</button>
-            </div>
-          </div>
           <div class="adm-grid-btns">
             <button type="button" id="btnTpl">📐 기본폼 설정</button>
             <button type="button" id="btnApplyTpl">📋 이 달 기본폼 적용</button>
-            <button type="button" class="accent" id="btnAuto">✨ 야간 자동 배정</button>
             <button type="button" id="btnCopySum">📋 요약 복사</button>
             <button type="button" id="btnRoster">👥 원장 관리</button>
             <button type="button" id="btnPin">🔑 PIN 변경</button>
@@ -1281,7 +1272,6 @@ function renderAdmin(){
   if(!ui.adminUnlocked){ $('pinGate').hidden=false; $('adminPane').hidden=true; return; }
   $('pinGate').hidden=true; $('adminPane').hidden=false;
   $('admTitle').textContent = fmtMonth(ui.admMonth);
-  $('ppdVal').textContent = S.settings.pPerDay;
   var m=effectiveMonth(ui.admMonth), locked=!!m.locked;
   var lb=$('admLockBar');
   lb.className='lockbar'+(locked?' locked':'');
@@ -1559,15 +1549,6 @@ $('pinInput').addEventListener('keydown', function(e){ if(e.key==='Enter') tryUn
 $('admPrev').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,-1); renderAdmin(); };
 $('admNext').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,1); renderAdmin(); };
 
-$('ppdMinus').onclick=function(){
-  S.settings.pPerDay=Math.max(1, (S.settings.pPerDay||3)-1);
-  saveSettings(); $('ppdVal').textContent=S.settings.pPerDay;
-};
-$('ppdPlus').onclick=function(){
-  S.settings.pPerDay=Math.min(9, (S.settings.pPerDay||3)+1);
-  saveSettings(); $('ppdVal').textContent=S.settings.pPerDay;
-};
-
 $('admDays').addEventListener('click', function(e){
   var key=ui.admMonth;
   if(S.months[key] && S.months[key].locked){
@@ -1765,48 +1746,6 @@ function computeAutoPlan(key){
   });
   return {plan:plan, Pcnt:Pcnt};
 }
-
-$('btnAuto').onclick=function(){
-  var key=ui.admMonth;
-  if(S.months[key] && S.months[key].locked){ toast('🔒 완료된 달이에요. 먼저 [🔓 완료 해제]를 눌러 주세요'); return; }
-  if(!activeDocs().length){ toast('활성 원장님이 없어요'); return; }
-  var res=computeAutoPlan(key);
-  var html='<div style="font-size:12.5px;color:#5C7371;margin-bottom:6px">월·수·금에 하루 <b>'+S.settings.pPerDay+'명</b> 기준으로 P(야간)를 균형 있게 채웁니다. 연차·휴진은 제외하고 야간 휴무 희망은 최대한 피합니다.</div>';
-  html+='<div class="planlist">';
-  res.plan.forEach(function(row){
-    html+='<div class="planrow"><b class="pl-d">'+(+key.split('-')[1])+'/'+row.day+' ('+WD_KO[row.wd]+')</b>';
-    if(row.picked.length){
-      row.picked.forEach(function(p){
-        var c = p.label==='희망 반영'?'hope':(p.label==='균형'?'bal':'short');
-        html+='<span class="pl-chip '+c+'">'+esc(docLabel(p.id))+'<small>'+esc(p.label)+'</small></span>';
-      });
-    }else{
-      html+='<span class="pl-warn">정원 부족</span>';
-    }
-    if(row.warning && row.picked.length) html+='<span class="pl-warn">⚠ '+esc(row.warning)+'</span>';
-    html+='</div>';
-  });
-  html+='</div>';
-  var tot=activeDocs().map(function(d){ return esc(docLabel(d.id))+' <b>'+(res.Pcnt[d.id]||0)+'</b>'; }).join(' · ');
-  html+='<div class="pl-total">이 달 예상 야간(P) 횟수<br>'+tot+'</div>';
-  html+='<div class="sheet-actions"><button type="button" class="btn2" id="autoCancel">닫기</button><button type="button" class="primary" id="autoApply">이 배정 적용하기</button></div>';
-  openSheet('✨ 야간 자동 배정 ('+fmtMonth(key)+')', html);
-  $('autoCancel').onclick=closeSheet;
-  $('autoApply').onclick=function(){
-    var m=ensureMonth(key), docs=activeDocs();
-    res.plan.forEach(function(row){
-      m.cells[row.day]=m.cells[row.day]||{};
-      docs.forEach(function(dc){
-        if(m.cells[row.day][dc.id]==='P') m.cells[row.day][dc.id]='O';
-      });
-      row.picked.forEach(function(p){
-        m.cells[row.day][p.id]='P';
-      });
-    });
-    saveMonth(key); closeSheet(); renderAdmin();
-    toast('✨ 야간 자동 배정을 저장했어요');
-  };
-};
 
 /* 요약 복사 */
 function summaryText(key){

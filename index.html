@@ -149,8 +149,8 @@ main{padding:10px 10px 0}
 }
 .cell:active{transform:scale(.98)}
 .cell.empty{background:transparent;border:0;cursor:default;pointer-events:none}
-.cell.sun{border-color:#F3C9CB;background:#FFF6F6}
-.cell.sat{border-color:#C6D8F0;background:#F5F9FF}
+.cell.sun{border-color:#E59A9E;background:#FFE4E6}
+.cell.sat{border-color:#93B7E8;background:#E2EEFF}
 .cell .dn{font-size:13.5px;font-weight:900;line-height:1;color:#33514F}
 .cell.sun .dn{color:var(--sun)}
 .cell.sat .dn{color:var(--sat)}
@@ -221,10 +221,12 @@ main{padding:10px 10px 0}
 .xtable td.wdcol{font-weight:800}
 .xtable td.wdcol.sun{color:var(--sun)}
 .xtable td.wdcol.sat{color:var(--sat)}
-.xtable tr.sunrow{background:#FFF8F8}
-.xtable tr.sunrow td.dnum{background:#FFF8F8}
-.xtable tr.satrow{background:#F7FAFF}
-.xtable tr.satrow td.dnum{background:#F7FAFF}
+.xtable tr.sunrow{background:#FFE4E6}
+.xtable tr.sunrow td.dnum{background:#FFE4E6;color:var(--sun)}
+.xtable tr.sunrow td.dangcol{background:#F7D7DA}
+.xtable tr.satrow{background:#E2EEFF}
+.xtable tr.satrow td.dnum{background:#E2EEFF;color:var(--sat)}
+.xtable tr.satrow td.dangcol{background:#D3E3FA}
 .xtable td.xc{font-size:14px;font-weight:900}
 .xtable td.xo{background:var(--o-bg);color:var(--o);font-weight:900}
 .xtable td.xp{background:var(--p-bg);color:var(--p);font-weight:900}
@@ -638,6 +640,13 @@ var SS_WHO = 'dosol_who';
 var SS_TAB = 'dosol_tab';
 
 var WD_KO = ['일','월','화','수','목','금','토'];
+var HOLIDAYS = {
+  '2026-12-25':1,
+  '2027-01-01':1,'2027-02-06':1,'2027-02-07':1,'2027-02-08':1,'2027-02-09':1,
+  '2027-03-01':1,'2027-05-05':1,'2027-05-13':1,'2027-06-06':1,'2027-08-15':1,'2027-08-16':1,
+  '2027-09-14':1,'2027-09-15':1,'2027-09-16':1,'2027-10-03':1,'2027-10-04':1,'2027-10-09':1,'2027-10-11':1,'2027-12-25':1
+};
+function isHoliday(monthKey, day){ return !!HOLIDAYS[dateKeyOf(monthKey, day)]; }
 var REQ_TYPES = {
   wantP: {icon:'❤️', short:'야간 희망', cls:'wantP'},
   noP:   {icon:'🙅', short:'야간 휴무', cls:'noP'},
@@ -872,8 +881,9 @@ function renderCal(key){
   html += '<div class="calgrid">';
   for(var i=0; i<weeks*7; i++){
     var day=i-info.firstDow+1, wd=i%7;
-    var wcl = wd===0?' sun':(wd===6?' sat':'');
     if(day<1 || day>info.days){ html+='<div class="cell empty"></div>'; continue; }
+    var hol=isHoliday(key, day);
+    var wcl = (wd===0||hol)?' sun':(wd===6?' sat':'');
     var dayc = (m && m.cells && m.cells[day]) || {};
     var dang = m && m.dang ? m.dang[day] : '';
     var note = m && m.notes ? m.notes[day] : '';
@@ -947,9 +957,11 @@ function renderTable(key){
   docs.forEach(function(d){ html+='<th><b>'+esc(docLabel(d.id))+'</b></th>'; });
   html+='<th>당</th><th>비고</th></tr></thead><tbody>';
   for(var d=1; d<=info.days; d++){
-    var wd=weekdayOf(info.y, info.m, d);
+    var wd=weekdayOf(info.y, info.m, d), hol=isHoliday(key, d);
     var dayc=(m && m.cells && m.cells[d]) || {};
-    html+='<tr class="'+(wd===0?'sunrow':wd===6?'satrow':'')+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+(wd===0?'sun':wd===6?'sat':'')+'">'+WD_KO[wd]+'</td>';
+    var rcls = (wd===0||hol)?'sunrow':(wd===6?'satrow':'');
+    var wcls = (wd===0||hol)?'sun':(wd===6?'sat':'');
+    html+='<tr class="'+rcls+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
     docs.forEach(function(dc){
       var v=dayc[dc.id]||'';
       var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':'';
@@ -1001,8 +1013,9 @@ function renderReqCal(key){
   var html='<div class="dowrow"><div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div></div><div class="calgrid">';
   for(var i=0; i<weeks*7; i++){
     var day=i-info.firstDow+1, wd=i%7;
-    var wcl = wd===0?' sun':(wd===6?' sat':'');
     if(day<1 || day>info.days){ html+='<div class="cell empty"></div>'; continue; }
+    var hol=isHoliday(key, day);
+    var wcl = (wd===0||hol)?' sun':(wd===6?' sat':'');
     var picked = ui.reqSel[day] ? ' picked' : '';
     var reqs = requestsOn(key, day);
     var badges = reqs.map(function(r){

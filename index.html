@@ -412,7 +412,7 @@ main{padding:10px 10px 0}
 .xtable.edtbl td.edcell{cursor:pointer;user-select:none}
 .xtable.edtbl td.edcell:active{opacity:.65}
 .eds{width:100%;border:0;background:transparent;font-size:12px;font-weight:900;color:var(--dang);text-align:center;padding:2px 0;outline:none}
-.ednote{cursor:pointer;color:#2E524F}
+.ednote{cursor:pointer;color:#2E524F;white-space:pre-line}
 .ednote.empty{color:#9AB0AE;font-weight:700}
 
 .start-sel{border:1px solid #C8DDD9;border-radius:6px;padding:1px 4px;font-size:11.5px;font-weight:800;color:var(--teal-d);background:#fff;margin-left:4px}
@@ -1802,8 +1802,9 @@ $('admDays').addEventListener('click', function(e){
         '<button type="button" class="tpl-chip" data-nk="야진휴무">🌙 야진휴무</button>'+
         '<button type="button" class="tpl-chip" data-nk="야진변경">🔄 야진변경</button>'+
         '<button type="button" class="tpl-chip" data-nk="공휴일휴무">🔴 공휴일휴무</button>'+
+        '<button type="button" class="tpl-chip" id="noteNewLine">➕ 줄 추가</button>'+
       '</div>'+
-      '<input class="reason" id="noteInp" type="text" maxlength="60" placeholder="예: 3과 야진 11>13" value="'+esc(curNote)+'">'+
+      '<textarea class="reason" id="noteInp" rows="3" maxlength="160" style="width:100%;min-height:76px;line-height:1.45;resize:vertical;font-family:inherit" placeholder="예: 3과 야진 11>13">'+esc(curNote)+'</textarea>'+
       '<div class="sheet-actions"><button type="button" class="btn2" id="noteClr">지우기</button><button type="button" class="primary" id="noteSave">저장</button></div>';
     openSheet(d2+'일 비고 메모', nHtml);
     $('noteWho').onclick=function(ev){
@@ -1812,10 +1813,16 @@ $('admDays').addEventListener('click', function(e){
       $('noteWho').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x.dataset.nw===pickedDoc); });
     };
     $('noteKinds').onclick=function(ev){
+      if(ev.target.id==='noteNewLine'){
+        var inp0=$('noteInp');
+        if(inp0.value && !inp0.value.endsWith('\n')) inp0.value+='\n';
+        inp0.focus();
+        return;
+      }
       var b=ev.target.closest('button[data-nk]'); if(!b) return;
-      var k=b.dataset.nk, inp=$('noteInp'), cur=inp.value.trim();
+      var k=b.dataset.nk, inp=$('noteInp'), cur=inp.value.replace(/\s+$/,'');
       var add = pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k);
-      inp.value = cur ? (cur+' / '+add) : add;
+      inp.value = cur ? (cur+'\n'+add) : add;
       if(k==='야진변경'){ inp.focus(); }
     };
     $('noteSave').onclick=function(){

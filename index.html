@@ -224,12 +224,9 @@ main{padding:10px 10px 0}
 .xtable td.wdcol{font-weight:800}
 .xtable td.wdcol.sun{color:var(--sun)}
 .xtable td.wdcol.sat{color:var(--sat)}
-.xtable tr.sunrow{background:#FFE4E6}
-.xtable tr.sunrow td.dnum{background:#FFE4E6;color:var(--sun)}
-.xtable tr.sunrow td.dangcol{background:#F7D7DA}
-.xtable tr.satrow{background:#E2EEFF}
-.xtable tr.satrow td.dnum{background:#E2EEFF;color:var(--sat)}
-.xtable tr.satrow td.dangcol{background:#D3E3FA}
+.xtable tr.sunrow td.dnum,.xtable tr.sunrow td.wdcol{background:#FFE4E6;color:var(--sun)}
+.xtable tr.satrow td.dnum,.xtable tr.satrow td.wdcol{background:#E2EEFF;color:var(--sat)}
+.xtable tr.weektop td{border-top:2px solid #789B97}
 .xtable td.xc{font-size:14px;font-weight:900}
 .xtable td.xo{background:var(--o-bg);color:var(--o);font-weight:900}
 .xtable td.xp{background:var(--p-bg);color:var(--p);font-weight:900}
@@ -1171,7 +1168,7 @@ function renderTable(key){
   for(var d=1; d<=info.days; d++){
     var wd=weekdayOf(info.y, info.m, d), hol=isHoliday(key, d);
     var dayc=(m && m.cells && m.cells[d]) || {};
-    var rcls = (wd===0||hol)?'sunrow':(wd===6?'satrow':'');
+    var rcls = ((wd===0||hol)?'sunrow':(wd===6?'satrow':'')) + (wd===1&&d>1?' weektop':'');
     var wcls = (wd===0||hol)?'sun':(wd===6?'sat':'');
     html+='<tr class="'+rcls+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
     docs.forEach(function(dc){
@@ -1414,7 +1411,7 @@ function renderAdminDays(key){
     var dayc=(m && m.cells && m.cells[d]) || {};
     var dang=(m && m.dang && m.dang[d]) || '';
     var note=(m && m.notes && m.notes[d]) || '';
-    var rcls = (wd===0||hol)?'sunrow':(wd===6?'satrow':'');
+    var rcls = ((wd===0||hol)?'sunrow':(wd===6?'satrow':'')) + (wd===1&&d>1?' weektop':'');
     var wcls = (wd===0||hol)?'sun':(wd===6?'sat':'');
     html+='<tr class="'+rcls+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
     docs.forEach(function(dc){

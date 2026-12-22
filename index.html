@@ -1814,7 +1814,7 @@ $('admDays').addEventListener('click', function(e){
     $('noteKinds').onclick=function(ev){
       var b=ev.target.closest('button[data-nk]'); if(!b) return;
       var k=b.dataset.nk, inp=$('noteInp'), cur=inp.value.trim();
-      var add = (k==='공휴일휴무') ? '공휴일휴무' : (pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k));
+      var add = pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k);
       inp.value = cur ? (cur+' / '+add) : add;
       if(k==='야진변경'){ inp.focus(); }
     };

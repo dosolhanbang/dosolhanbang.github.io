@@ -667,6 +667,7 @@ main{padding:10px 10px 0}
 
 var SEED_ROSTER = [
   {id:'1', name:'1과', dept:'한방부인과', active:true},
+  {id:'2', name:'2과', dept:'', active:true},
   {id:'3', name:'3과', dept:'침구과', active:true},
   {id:'6', name:'6과', dept:'사상체질과', active:true},
   {id:'7', name:'7과', dept:'한방소아과', active:true},
@@ -800,6 +801,10 @@ function loadAllFromStorage(){
       S.settings.pin = (typeof ps.pin==='string' && ps.pin) ? ps.pin : '5764';
       S.settings.pPerDay = Number(ps.pPerDay) || 3;
       S.settings.roster = (Array.isArray(ps.roster) && ps.roster.length) ? ps.roster : clone(SEED_ROSTER);
+      if(!ps._roster2Init && !S.settings.roster.some(function(r){ return r.id==='2'; })){
+        S.settings.roster.splice(1, 0, {id:'2', name:'2과', dept:'', active:true});
+        S.settings._roster2Init = true;
+      }
       S.settings.templates = (Array.isArray(ps.templates) && ps.templates.length) ? ps.templates : clone(SEED_TEMPLATES);
       S.settings.activeTemplateId = ps.activeTemplateId || S.settings.templates[0].id;
     }

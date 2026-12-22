@@ -1792,8 +1792,31 @@ $('admDays').addEventListener('click', function(e){
   var nt=e.target.closest('td.ednote');
   if(nt){
     var d2=+nt.dataset.day, m2=ensureMonth(key), curNote=(m2.notes && m2.notes[d2])||'';
-    openSheet(d2+'일 비고 메모', '<input class="reason" id="noteInp" type="text" maxlength="60" placeholder="예: 3과 야진 11>13" value="'+esc(curNote)+'">'+
-      '<div class="sheet-actions"><button type="button" class="btn2" id="noteClr">지우기</button><button type="button" class="primary" id="noteSave">저장</button></div>');
+    var docs2=activeDocs(), pickedDoc=(docs2[0]&&docs2[0].id)||'';
+    var nHtml='<div class="hintline" style="margin-top:0">과를 고른 뒤 아래 사유를 누르면 바로 입력돼요 (직접 수정도 가능)</div>'+
+      '<div class="who-grid" id="noteWho" style="margin-bottom:8px">'+docs2.map(function(dc){
+        return '<button type="button" class="whobtn'+(dc.id===pickedDoc?' on':'')+'" data-nw="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>과</span></button>';
+      }).join('')+'</div>'+
+      '<div class="tpl-list" id="noteKinds" style="margin-bottom:6px">'+
+        '<button type="button" class="tpl-chip" data-nk="연차">🏖️ 연차</button>'+
+        '<button type="button" class="tpl-chip" data-nk="야진휴무">🌙 야진휴무</button>'+
+        '<button type="button" class="tpl-chip" data-nk="야진변경">🔄 야진변경</button>'+
+      '</div>'+
+      '<input class="reason" id="noteInp" type="text" maxlength="60" placeholder="예: 3과 야진 11>13" value="'+esc(curNote)+'">'+
+      '<div class="sheet-actions"><button type="button" class="btn2" id="noteClr">지우기</button><button type="button" class="primary" id="noteSave">저장</button></div>';
+    openSheet(d2+'일 비고 메모', nHtml);
+    $('noteWho').onclick=function(ev){
+      var b=ev.target.closest('button[data-nw]'); if(!b) return;
+      pickedDoc=b.dataset.nw;
+      $('noteWho').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x.dataset.nw===pickedDoc); });
+    };
+    $('noteKinds').onclick=function(ev){
+      var b=ev.target.closest('button[data-nk]'); if(!b) return;
+      var k=b.dataset.nk, inp=$('noteInp'), cur=inp.value.trim();
+      var add = pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k);
+      inp.value = cur ? (cur+' / '+add) : add;
+      if(k==='야진변경'){ inp.focus(); }
+    };
     $('noteSave').onclick=function(){
       var v=$('noteInp').value.trim();
       if(v) m2.notes[d2]=v; else delete m2.notes[d2];

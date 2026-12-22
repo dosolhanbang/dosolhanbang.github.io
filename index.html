@@ -412,6 +412,29 @@ main{padding:10px 10px 0}
 .ednote{cursor:pointer;color:#2E524F}
 .ednote.empty{color:#9AB0AE;font-weight:700}
 
+.start-sel{border:1px solid #C8DDD9;border-radius:6px;padding:1px 4px;font-size:11.5px;font-weight:800;color:var(--teal-d);background:#fff;margin-left:4px}
+.bqueue-box{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  background:#F4FAF9;border:1.5px solid #CBE3DF;border-radius:12px;padding:8px 10px;margin-bottom:8px;
+}
+.bq-seq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;font-weight:900;color:#5D7472}
+.bq-item{padding:1px 3px}
+.bq-item.cur{color:#D6343A;font-size:18px;border-bottom:3px solid #D6343A}
+.bq-edit{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:800;color:var(--teal-d)}
+.bcal-head{display:flex;align-items:center;justify-content:space-between;margin:8px 0 6px}
+.bcal-head b{font-size:14px;color:var(--teal-d)}
+.bcal-head button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-weight:900;color:var(--teal-d)}
+.bcal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.bcell{
+  border:1px solid #E2EEEC;background:#fff;border-radius:8px;min-height:38px;padding:3px 2px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:800;
+}
+.bcell.sun{background:#FFE4E6;border-color:#E59A9E;color:var(--sun)}
+.bcell.sat{background:#E2EEFF;border-color:#93B7E8;color:var(--sat)}
+.bcell.empty{border:0;background:transparent}
+.bcell.has{border-color:var(--teal);background:#EBF8F6}
+.btag{background:var(--teal);color:#fff;border-radius:4px;padding:0 4px;font-size:10.5px;font-weight:900}
+
 .adm-reqbox{margin-top:8px;padding:9px 11px;font-size:12.5px}
 .adm-reqbox .rhead{font-weight:900;color:var(--teal-d);margin-bottom:5px;display:flex;justify-content:space-between;align-items:center}
 .adm-reqchips{display:flex;flex-wrap:wrap;gap:4px}
@@ -615,7 +638,8 @@ main{padding:10px 10px 0}
           </div>
         </div>
 
-        <div class="card" id="admRecords"></div>
+        <div class="card" id="admAnnualCard"></div>
+        <div class="card" id="admBonusCard"></div>
 
         <div class="card adm-reqbox" id="admReqBox"></div>
 
@@ -830,11 +854,15 @@ function saveMonth(key){
 function saveRecord(year){
   try{ localStorage.setItem(K_REC + year, JSON.stringify(S.records[year])); }catch(e){}
 }
+var DEFAULT_ANNUAL_START = {'1':1,'2':1,'3':4,'6':1,'7':3,'8':1};
 function ensureRecord(year){
-  if(!S.records[year]) S.records[year] = {annualQuota:{}, annualLogs:[], bonusLogs:[]};
+  if(!S.records[year]) S.records[year] = {annualQuota:{}, annualStart:clone(DEFAULT_ANNUAL_START), annualLogs:[], bonusBaseOrder:'18376', bonusQueue:['1','8','3','7','6'], bonusLogs:[]};
   var r = S.records[year];
   r.annualQuota = r.annualQuota || {};
+  r.annualStart = r.annualStart || clone(DEFAULT_ANNUAL_START);
   r.annualLogs = r.annualLogs || [];
+  r.bonusBaseOrder = r.bonusBaseOrder || '18376';
+  if(!Array.isArray(r.bonusQueue) || !r.bonusQueue.length) r.bonusQueue = r.bonusBaseOrder.split('');
   r.bonusLogs = r.bonusLogs || [];
   return r;
 }
@@ -849,7 +877,8 @@ var ui = {
   tab:'schedule',
   schMonth:'2027-01', view:'table', filter:'all', detailDay:null,
   reqMonth:'2027-02', reqWho:null, reqSel:{}, reqType:null,
-  admMonth:'2027-01', adminUnlocked:false
+  admMonth:'2027-01', adminUnlocked:false,
+  bonusMonth:'2027-01', bonusDoc:''
 };
 
 try{
@@ -1319,51 +1348,146 @@ function renderAdminRecords(year){
       });
     }
   });
-  var html='<div class="ctitle">📊 '+esc(year)+'년 연차(10일) · 보너스 야진휴무 누적</div><div class="rec-grid">';
+
+  /* 1) 연차 누적 카드 */
+  var ahtml='<div class="ctitle">🏖️ '+esc(year)+'년 연차 누적 (연 10일)</div><div class="rec-grid">';
   docs.forEach(function(dc){
     var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : 10;
+    var sm = (rec.annualStart[dc.id]!=null) ? Number(rec.annualStart[dc.id]) : (DEFAULT_ANNUAL_START[dc.id]||1);
     var manL = rec.annualLogs.filter(function(x){ return x.doc===dc.id; });
-    var bLogs = rec.bonusLogs.filter(function(x){ return x.doc===dc.id; });
     var used = autoDates[dc.id].length + manL.length;
     var rem = quota - used;
-    html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+'</span><small>연차 <b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+') · 보너스 야진휴무 <b>'+bLogs.length+'회</b></small></div>'+
-      '<div class="rec-row"><span class="rec-lbl">연차 날짜</span><div class="rec-chips">'+
+    var mOpts='';
+    for(var m=1;m<=12;m++) mOpts+='<option value="'+m+'"'+(m===sm?' selected':'')+'>'+m+'월부터</option>';
+    ahtml+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+'<select class="start-sel" data-sdoc="'+esc(dc.id)+'">'+mOpts+'</select></span>'+
+      '<small><b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+')</small></div>'+
+      '<div class="rec-chips">'+
         autoDates[dc.id].map(function(dt){ return '<span class="rchip lv">'+esc(dt)+'</span>'; }).join('')+
         manL.map(function(lg){ return '<span class="rchip lv">'+esc(lg.memo)+'<button type="button" data-ldel="'+esc(lg.id)+'">×</button></span>'; }).join('')+
-        ((!autoDates[dc.id].length && !manL.length)?'<span class="rec-none">없음</span>':'')+
-      '</div></div>'+
-      '<div class="rec-row"><span class="rec-lbl">보너스 야진</span><div class="rec-chips">'+
-        bLogs.map(function(lg){ return '<span class="rchip bn">'+esc(lg.memo)+'<button type="button" data-bdel="'+esc(lg.id)+'">×</button></span>'; }).join('')+
-        (!bLogs.length?'<span class="rec-none">없음</span>':'')+
-      '</div></div></div>';
+        ((!autoDates[dc.id].length && !manL.length)?'<span class="rec-none">사용 내역 없음</span>':'')+
+      '</div></div>';
   });
-  html+='</div>';
-  html+='<div class="badd"><select id="recDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
-    '<select id="recKind" style="width:98px"><option value="bonus">보너스 야진</option><option value="annual">연차</option></select>'+
-    '<input id="recMemo" type="text" maxlength="30" placeholder="날짜·사유 (예: 1/8, 2/2 월)">'+
-    '<button type="button" id="recAdd">추가</button></div>';
-  var el=$('admRecords');
-  el.innerHTML=html;
-  el.onclick=function(e){
+  ahtml+='</div>';
+  ahtml+='<div class="badd"><select id="annDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
+    '<input id="annMemo" type="text" maxlength="30" placeholder="연차 날짜·메모 (예: 1/8)">'+
+    '<button type="button" id="annAdd">연차 추가</button></div>';
+  var ael=$('admAnnualCard');
+  ael.innerHTML=ahtml;
+  ael.onchange=function(e){
+    var ss=e.target.closest('select.start-sel');
+    if(ss){
+      rec.annualStart[ss.dataset.sdoc]=+ss.value;
+      saveRecord(year);
+      toast(docLabel(ss.dataset.sdoc)+' 연차 시작월을 '+ss.value+'월로 저장했어요');
+    }
+  };
+  ael.onclick=function(e){
     var ld=e.target.closest('button[data-ldel]');
     if(ld){
       rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==ld.dataset.ldel; });
       saveRecord(year); renderAdminRecords(year); return;
     }
+    if(e.target.id==='annAdd'){
+      var doc=$('annDoc').value, memo=$('annMemo').value.trim();
+      if(!memo){ toast('날짜를 입력해 주세요'); return; }
+      rec.annualLogs.push({id:'l_'+Date.now(), doc:doc, memo:memo});
+      saveRecord(year); renderAdminRecords(year);
+      toast('연차 날짜를 추가했어요');
+    }
+  };
+
+  /* 2) 보너스 야진휴무 카드 */
+  if(!ui.bonusDoc) ui.bonusDoc = rec.bonusQueue[0] || (docs[0] && docs[0].id) || '1';
+  var bhtml='<div class="ctitle">🌙 보너스 야진휴무 순서 · 기록</div>';
+  bhtml+='<div class="bqueue-box"><div class="bq-seq">'+
+    rec.bonusQueue.slice(0, 8).map(function(id, idx){
+      return '<span class="bq-item'+(idx===0?' cur':'')+'">'+esc(id)+'</span>';
+    }).join('')+
+    '</div><button type="button" class="bq-edit" id="btnBonusOrder">순서 수정</button></div>';
+  bhtml+='<div class="who-grid" id="bonusWho">'+docs.map(function(d){
+    return '<button type="button" class="whobtn'+(ui.bonusDoc===d.id?' on':'')+'" data-bw="'+esc(d.id)+'"><b>'+esc(d.id)+'</b><span>과</span></button>';
+  }).join('')+'</div>';
+
+  var bKey=ui.bonusMonth || ui.admMonth;
+  var bInfo=monthInfo(bKey);
+  var byDay={};
+  rec.bonusLogs.forEach(function(lg){
+    if(lg.date && lg.date.slice(0,7)===bKey){
+      var dy=+lg.date.slice(8,10);
+      byDay[dy]=byDay[dy]||[];
+      byDay[dy].push(lg);
+    }
+  });
+  bhtml+='<div class="bcal-head"><button type="button" id="bPrev">◀</button><b>'+fmtMonth(bKey)+' (날짜 탭하면 '+esc(ui.bonusDoc)+'과 기록)</b><button type="button" id="bNext">▶</button></div>';
+  bhtml+='<div class="dowrow"><div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div></div>';
+  bhtml+='<div class="bcal-grid">';
+  var bWeeks=Math.ceil((bInfo.firstDow+bInfo.days)/7);
+  for(var i=0;i<bWeeks*7;i++){
+    var day=i-bInfo.firstDow+1, wd=i%7;
+    if(day<1||day>bInfo.days){ bhtml+='<div class="bcell empty"></div>'; continue; }
+    var hol=isHoliday(bKey, day), cls=(wd===0||hol)?' sun':(wd===6?' sat':'');
+    var list=byDay[day]||[];
+    bhtml+='<button type="button" class="bcell'+cls+(list.length?' has':'')+'" data-bday="'+day+'"><span>'+day+'</span>'+
+      list.map(function(x){ return '<span class="btag">'+esc(x.doc)+'</span>'; }).join('')+'</button>';
+  }
+  bhtml+='</div>';
+  if(rec.bonusLogs.length){
+    bhtml+='<div class="rec-chips" style="margin-top:8px">'+rec.bonusLogs.slice().reverse().map(function(lg){
+      return '<span class="rchip bn">'+esc(lg.memo)+'<button type="button" data-bdel="'+esc(lg.id)+'">×</button></span>';
+    }).join('')+'</div>';
+  }
+  var bel=$('admBonusCard');
+  bel.innerHTML=bhtml;
+  bel.onclick=function(e){
+    var bw=e.target.closest('button[data-bw]');
+    if(bw){ ui.bonusDoc=bw.dataset.bw; renderAdminRecords(year); return; }
+    if(e.target.id==='bPrev'){ ui.bonusMonth=addMonths(bKey,-1); renderAdminRecords(year); return; }
+    if(e.target.id==='bNext'){ ui.bonusMonth=addMonths(bKey,1); renderAdminRecords(year); return; }
     var bd=e.target.closest('button[data-bdel]');
     if(bd){
       rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.id!==bd.dataset.bdel; });
       saveRecord(year); renderAdminRecords(year); return;
     }
-    if(e.target.id==='recAdd'){
-      var doc=$('recDoc').value, kind=$('recKind').value, memo=$('recMemo').value.trim();
-      if(!memo){ toast('날짜나 사유를 입력해 주세요'); return; }
-      if(kind==='annual'){
-        rec.annualLogs.push({id:'l_'+Date.now(), doc:doc, memo:memo});
-        toast('연차 날짜를 추가했어요');
+    if(e.target.id==='btnBonusOrder'){
+      openSheet('🌙 보너스 야진휴무 순서 설정',
+        '<div class="hintline">기본 순서(예: 18376, 6과 나가고 2과 오면 18372)와 현재 대기 순서를 자유롭게 수정할 수 있어요.</div>'+
+        '<label style="font-size:13px;font-weight:800;display:block;margin-bottom:4px">기본 순번 (새 라운드 뒤에 이어질 순서)</label>'+
+        '<input class="reason" id="bqBase" type="text" maxlength="20" value="'+esc(rec.bonusBaseOrder)+'" style="margin-top:0;margin-bottom:10px">'+
+        '<label style="font-size:13px;font-weight:800;display:block;margin-bottom:4px">현재 대기 순서 (맨 앞 숫자에 밑줄)</label>'+
+        '<input class="reason" id="bqCur" type="text" maxlength="30" value="'+esc(rec.bonusQueue.join(''))+'" style="margin-top:0">'+
+        '<div class="sheet-actions"><button type="button" class="btn2" id="bqCancel">취소</button><button type="button" class="primary" id="bqSave">저장</button></div>');
+      $('bqCancel').onclick=closeSheet;
+      $('bqSave').onclick=function(){
+        var base=$('bqBase').value.replace(/\s+/g,'').trim() || '18376';
+        var cur=$('bqCur').value.replace(/\s+/g,'').trim() || base;
+        rec.bonusBaseOrder=base;
+        rec.bonusQueue=cur.split('');
+        ui.bonusDoc=rec.bonusQueue[0] || ui.bonusDoc;
+        saveRecord(year); closeSheet(); renderAdminRecords(year);
+        toast('순서를 저장했어요');
+      };
+      return;
+    }
+    var bc=e.target.closest('button[data-bday]');
+    if(bc){
+      var d=+bc.dataset.bday, dt=dateKeyOf(bKey, d), doc=ui.bonusDoc;
+      var existing=rec.bonusLogs.find(function(x){ return x.date===dt && x.doc===doc; });
+      if(existing){
+        rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.id!==existing.id; });
+        toast((+bKey.slice(5,7))+'/'+d+' '+doc+'과 기록 삭제');
       }else{
-        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, memo:memo});
-        toast('보너스 야진휴무를 기록했어요');
+        var wd=WD_KO[weekdayOf(+bKey.slice(0,4), +bKey.slice(5,7), d)];
+        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt, memo:(+bKey.slice(5,7))+'/'+d+'('+wd+') '+doc+'과'});
+        var idx=rec.bonusQueue.indexOf(doc);
+        if(idx>=0){
+          rec.bonusQueue = rec.bonusQueue.slice(idx+1);
+        }
+        var baseArr=rec.bonusBaseOrder.split('');
+        if(rec.bonusQueue.length < baseArr.length){
+          rec.bonusQueue = rec.bonusQueue.concat(baseArr);
+        }
+        ui.bonusDoc = rec.bonusQueue[0] || doc;
+        toast((+bKey.slice(5,7))+'/'+d+' '+doc+'과 보너스 야진휴무 기록!');
       }
       saveRecord(year); renderAdminRecords(year);
     }

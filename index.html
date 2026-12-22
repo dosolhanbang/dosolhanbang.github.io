@@ -155,17 +155,18 @@ main{padding:10px 10px 0}
 .cell.sun .dn{color:var(--sun)}
 .cell.sat .dn{color:var(--sat)}
 .cell.sel{outline:3px solid var(--teal);outline-offset:-3px}
-.pchips{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
-.pchip{
-  font-style:normal;display:inline-block;background:var(--p);color:#fff;
-  font-weight:900;font-size:11.5px;line-height:1.25;border-radius:4px;padding:1px 4px;letter-spacing:-.02em;
+.worknums{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;font-size:12.5px;font-weight:900;line-height:1.25;margin-top:1px}
+.wn-o{color:var(--o)}
+.wn-p{color:var(--p)}
+.cell-bot{
+  margin-top:auto;width:100%;min-height:18px;border-top:1px dashed #E3EEEC;
+  padding-top:2px;display:flex;align-items:center;justify-content:center;gap:3px;
 }
-.dangchip{
+.dangnum{
   display:inline-block;background:var(--dang-bg);color:var(--dang);border:1px solid #9FD3CC;
-  font-weight:900;font-size:10.5px;line-height:1.25;border-radius:5px;padding:1px 3px;
+  font-weight:900;font-size:11px;line-height:1.2;border-radius:4px;padding:0 5px;
 }
 .notedot{color:#E3A400;font-size:10px;line-height:1}
-.olist{font-size:11px;font-weight:800;color:#2E7D57;line-height:1.15;letter-spacing:-.02em}
 .reqdot{font-size:9.5px;line-height:1}
 
 /* 원장 필터 시 색칠 */
@@ -980,15 +981,18 @@ function renderCal(key){
     var reqs = requestsOn(key, day);
     var sel = (ui.detailDay===day) ? ' sel' : '';
     if(ui.filter==='all'){
-      var P=docs.filter(function(d){ return dayc[d.id]==='P'; });
-      var O=docs.filter(function(d){ return dayc[d.id]==='O'; });
+      var work=docs.filter(function(d){ return dayc[d.id]==='O' || dayc[d.id]==='P'; });
       html += '<button type="button" class="cell'+wcl+sel+'" data-day="'+day+'">'+
         '<div class="dn">'+day+'</div>'+
-        (P.length ? '<div class="pchips">'+P.map(function(d){ return '<i class="pchip">야'+esc(d.id)+'</i>'; }).join('')+'</div>' : '')+
-        (O.length ? '<div class="olist">주 '+O.map(function(d){ return esc(d.id); }).join('·')+'</div>' : '')+
-        (dang ? '<span class="dangchip">당 '+esc(dang)+'</span>' : '')+
-        (note ? '<span class="notedot" title="'+esc(note)+'">●</span>' : '')+
-        (reqs.length ? '<span class="reqdot">📝'+reqs.length+'</span>' : '')+
+        (work.length ? '<div class="worknums">'+work.map(function(d){
+          var isP = dayc[d.id]==='P';
+          return '<span class="'+(isP?'wn-p':'wn-o')+'">'+esc(d.id)+'</span>';
+        }).join('')+'</div>' : '')+
+        '<div class="cell-bot">'+
+          (dang ? '<span class="dangnum">'+esc(dang)+'</span>' : '')+
+          (note ? '<span class="notedot" title="'+esc(note)+'">●</span>' : '')+
+          (reqs.length ? '<span class="reqdot">📝'+reqs.length+'</span>' : '')+
+        '</div>'+
         '</button>';
     }else{
       var fid=ui.filter, v=dayc[fid]||'';
@@ -1067,7 +1071,7 @@ function renderTable(key){
 
 function renderFoot(key){
   var m=S.months[key];
-  var html='<div class="footline">범례: <span class="lg o">주</span> 주간 근무 · <span class="lg p">야</span> 야간 포함 · <span class="lg l">연</span> 휴진·연차 · 빈칸 휴무 · <b>당</b> 당직 의사</div>';
+  var html='<div class="footline">범례: <span class="lg o">주</span> 주간 근무 · <span class="lg p">야</span> 야간 포함(빨간 숫자) · <span class="lg l">연</span> 휴진·연차 · 맨 아래 숫자 당직 의사</div>';
   if(key==='2027-01'){
     html+='<div class="footline">※ 사진 원본 <b>당직 의사(당)</b> 열의 화요일 칸에 <b>2</b>로 표기되어 있어 그대로 두었습니다 — 2번 원장은 현재 없음 · 대표 편집에서 변경할 수 있어요.</div>';
   }

@@ -360,6 +360,39 @@ main{padding:10px 10px 0}
 .tpl-dh.sat{color:var(--sat)}
 .tpl-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:4px}
 
+/* ---------- 비고·변동 정리 & 연차/보너스 누적표 ---------- */
+.notescard{margin-top:6px;padding:10px 12px}
+.noteitem{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid #EEF4F3;font-size:13.5px;line-height:1.4}
+.noteitem:first-child{border-top:0;padding-top:2px}
+.ndate{flex:0 0 auto;font-weight:900;color:var(--teal-d);min-width:62px}
+.ndate.sun{color:var(--sun)}
+.ndate.sat{color:var(--sat)}
+.ntext{flex:1;color:var(--ink);font-weight:700;word-break:break-word}
+.ntext .ntag{display:inline-block;background:#F1F7F6;color:#2E524F;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:800;margin-right:4px}
+.ntext .ntag.lv{background:var(--l-bg);color:var(--l)}
+.ntext .ntag.np{background:#E8F4FF;color:#1D4A85}
+.ntext .ntag.ap{background:var(--p-bg);color:var(--p)}
+.ntext .nman{color:#3A4F4D}
+
+.ltbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+.ltbl th,.ltbl td{border-bottom:1px solid #EEF4F3;padding:7px 4px;text-align:center}
+.ltbl th{background:var(--teal-l);color:var(--teal-d);font-weight:900;font-size:12px}
+.ltbl td.ldoc{font-weight:900;color:var(--teal-d)}
+.lrem{font-weight:900;color:var(--o)}
+.lrem.low{color:var(--p)}
+.mctrl{display:inline-flex;align-items:center;gap:4px}
+.mctrl button{width:26px;height:26px;border:1px solid var(--line);background:#fff;border-radius:6px;font-weight:900;font-size:14px;color:var(--teal-d);padding:0}
+.mctrl b{min-width:20px;display:inline-block;text-align:center;font-size:13.5px}
+.ldates{font-size:11px;color:var(--muted);margin-top:2px}
+.badd{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
+.badd select,.badd input{border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;background:#fff;min-height:38px}
+.badd select{width:76px;font-weight:800}
+.badd input{flex:1;min-width:120px}
+.badd button{border:0;background:var(--teal);color:#fff;border-radius:8px;font-weight:900;padding:0 12px;font-size:13px;min-height:38px}
+.blog{margin-top:8px;font-size:12.5px}
+.blog-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #EEF4F3}
+.blog-row button{border:1px solid #F1A19E;background:#fff;color:#B3262B;border-radius:6px;font-size:11.5px;font-weight:800;padding:2px 7px}
+
 .admtip{background:#FFF8E1;border:1px solid #F0DFA8;color:#745000;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:800;margin-top:10px}
 .dc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;box-shadow:0 3px 10px rgba(15,80,76,.06)}
 .dc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -491,8 +524,8 @@ main{padding:10px 10px 0}
       <div class="calwrap" id="calWrap"></div>
       <div class="detail" id="dayDetail" hidden></div>
       <div class="tblwrap" id="tblWrap" hidden></div>
-      <div class="statslbl">원장님별 집계</div>
-      <div class="stats" id="statsWrap"></div>
+      <div class="statslbl">📝 비고 · 변동사항 정리</div>
+      <div class="card notescard" id="notesSummary"></div>
       <div class="tblfoot" id="tblFoot"></div>
     </section>
 
@@ -573,6 +606,8 @@ main{padding:10px 10px 0}
             <button type="button" class="warnbtn" id="btnRestore">♻️ 1월 원본 복원</button>
           </div>
         </div>
+
+        <div class="card" id="admRecords"></div>
 
         <div id="admDays"></div>
       </div>
@@ -685,6 +720,7 @@ var SEED_2027_01 = {
 var K_SET = 'dosol_settings';
 var K_MON = 'dosol_month_';
 var K_REQ = 'dosol_req_';
+var K_REC = 'dosol_rec_';
 var SS_WHO = 'dosol_who';
 var SS_TAB = 'dosol_tab';
 
@@ -725,10 +761,10 @@ function addMonths(key, n){
 function dateKeyOf(monthKey, day){ return monthKey+'-'+pad2(day); }
 
 /* ---------- 키별 localStorage 읽기/쓰기 ---------- */
-var S = {settings: clone(SEED_SETTINGS), months:{}, requests:{}};
+var S = {settings: clone(SEED_SETTINGS), months:{}, requests:{}, records:{}};
 
 function loadAllFromStorage(){
-  S = {settings: clone(SEED_SETTINGS), months:{}, requests:{}};
+  S = {settings: clone(SEED_SETTINGS), months:{}, requests:{}, records:{}};
   try{
     var rawSet = localStorage.getItem(K_SET);
     if(rawSet){
@@ -745,6 +781,9 @@ function loadAllFromStorage(){
       if(k.indexOf(K_MON)===0){
         var mk = k.slice(K_MON.length);
         try{ S.months[mk] = JSON.parse(localStorage.getItem(k)); }catch(e){}
+      }else if(k.indexOf(K_REC)===0){
+        var ry = k.slice(K_REC.length);
+        try{ S.records[ry] = JSON.parse(localStorage.getItem(k)); }catch(e){}
       }else if(k.indexOf(K_REQ)===0){
         var rest = k.slice(K_REQ.length); // YYYY-MM_doc_YYYY-MM-DD
         var idx = rest.indexOf('_');
@@ -771,6 +810,18 @@ function saveSettings(){
 }
 function saveMonth(key){
   try{ localStorage.setItem(K_MON + key, JSON.stringify(S.months[key])); }catch(e){}
+}
+function saveRecord(year){
+  try{ localStorage.setItem(K_REC + year, JSON.stringify(S.records[year])); }catch(e){}
+}
+function ensureRecord(year){
+  if(!S.records[year]) S.records[year] = {annualQuota:{}, annualAdj:{}, bonusCount:{}, bonusLogs:[]};
+  var r = S.records[year];
+  r.annualQuota = r.annualQuota || {};
+  r.annualAdj = r.annualAdj || {};
+  r.bonusCount = r.bonusCount || {};
+  r.bonusLogs = r.bonusLogs || [];
+  return r;
 }
 function saveReq(monthKey, id, rec){
   try{ localStorage.setItem(K_REQ + monthKey + '_' + id, JSON.stringify(rec)); }catch(e){}
@@ -923,7 +974,7 @@ function renderSchedule(){
   $('calWrap').hidden = (ui.view!=='cal');
   $('tblWrap').hidden = (ui.view!=='table');
   renderFilters();
-  renderStats(key);
+  renderNotesSummary(key);
   if(ui.view==='cal'){
     renderCal(key);
     if(ui.detailDay) renderDetail(key, ui.detailDay); else $('dayDetail').hidden = true;
@@ -942,18 +993,50 @@ function renderFilters(){
   $('docFilter').innerHTML = html;
 }
 
-function renderStats(key){
-  var st = computeStats(key);
-  var html = '<div class="srow sh"><span>원장님</span><span>야간(야)</span><span>주간(주)</span><span>휴무·연차</span><span>일요일</span><span>당직 의사</span></div>';
-  st.forEach(function(r){
-    var nm = r.doc.name || (r.doc.id+'과');
-    var tail = nm.indexOf(r.doc.id)===0 ? nm.slice(r.doc.id.length) : (' '+nm);
-    html += '<button type="button" class="srow'+(ui.filter===r.doc.id?' on':'')+'" data-f="'+esc(r.doc.id)+'">'+
-      '<span class="sname"><b>'+esc(r.doc.id)+'</b>'+esc(tail)+'</span>'+
-      '<span class="sp">'+r.P+'</span><span class="so">'+r.O+'</span><span class="sx">'+r.off+'</span><span class="ss">'+r.sun+'</span><span class="sd">'+r.dang+'</span>'+
-      '</button>';
-  });
-  $('statsWrap').innerHTML = html;
+function templateOfMonth(m){
+  var tpls=S.settings.templates||SEED_TEMPLATES;
+  if(m && m.templateId){
+    for(var i=0;i<tpls.length;i++) if(tpls[i].id===m.templateId) return tpls[i];
+  }
+  return activeTemplate();
+}
+
+function dayChangesHtml(key, d, m, docs, tpl){
+  var info=monthInfo(key), wd=weekdayOf(info.y, info.m, d), hol=isHoliday(key, d);
+  var dayc=(m.cells && m.cells[d]) || {};
+  var tRule=(tpl.days && tpl.days[String(wd)]) || {cells:{}};
+  var tCells=tRule.cells || {};
+  var manNote = (m.notes && m.notes[d]) ? m.notes[d].trim() : '';
+  var tags=[];
+  if(!hol){
+    docs.forEach(function(dc){
+      var act=dayc[dc.id]||'', base=tCells[dc.id]||'';
+      if(act===base) return;
+      if(act==='L') tags.push('<span class="ntag lv">'+esc(docLabel(dc.id))+' 연차휴무</span>');
+      else if(base==='P' && act!=='P') tags.push('<span class="ntag np">'+esc(docLabel(dc.id))+' 야진휴무</span>');
+      else if(base!=='P' && act==='P') tags.push('<span class="ntag ap">'+esc(docLabel(dc.id))+' 야진 추가</span>');
+      else if(!base && act==='O') tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 주간 추가</span>');
+      else if(base==='O' && !act) tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 휴무</span>');
+    });
+  }
+  return tags.join(' ') + (manNote ? (tags.length?' ':'')+'<span class="nman">'+esc(manNote)+'</span>' : '');
+}
+
+function renderNotesSummary(key){
+  var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs();
+  var tpl=templateOfMonth(m);
+  var rows=[];
+  for(var d=1; d<=info.days; d++){
+    var chg=dayChangesHtml(key, d, m, docs, tpl);
+    if(chg){
+      var wd=weekdayOf(info.y, info.m, d), hol=isHoliday(key, d);
+      var dcls = (wd===0||hol)?' sun':(wd===6?' sat':'');
+      rows.push('<div class="noteitem"><span class="ndate'+dcls+'">'+d+'일('+WD_KO[wd]+')</span><span class="ntext">'+chg+'</span></div>');
+    }
+  }
+  $('notesSummary').innerHTML = rows.length
+    ? rows.join('')
+    : '<div class="empty-req">기본폼과 동일한 달이에요 (변동·비고 없음)</div>';
 }
 
 function renderCal(key){
@@ -1046,7 +1129,7 @@ function renderDetail(key, day){
 
 function renderTable(key){
   var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs();
-  var tpl=activeTemplate();
+  var tpl=templateOfMonth(m);
   var html = m._preview ? '<div class="empty-month">📐 기본폼('+esc(tpl.name)+') 적용 중 · [⚙️ 대표 편집]에서 수정·완료할 수 있어요</div>' : '';
   html+='<table class="xtable"><thead><tr><th>날짜</th><th>요일</th>';
   docs.forEach(function(d){ html+='<th><b>'+esc(docLabel(d.id))+'</b></th>'; });
@@ -1063,7 +1146,7 @@ function renderTable(key){
       html+='<td class="xc '+cls+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':'')+'</td>';
     });
     html+='<td class="xd dangcol">'+esc((m && m.dang && m.dang[d])||'')+'</td>';
-    html+='<td class="xn">'+esc((m && m.notes && m.notes[d])||'')+'</td></tr>';
+    html+='<td class="xn">'+dayChangesHtml(key, d, m, docs, tpl)+'</td></tr>';
   }
   html+='</tbody></table>';
   $('tblWrap').innerHTML=html;
@@ -1188,7 +1271,75 @@ function renderAdmin(){
     renderAdmin();
     toast(mm.locked ? '🔒 이 달 근무표를 완료(확정)했어요' : '🔓 완료를 해제했어요');
   };
+  renderAdminRecords(ui.admMonth.slice(0,4));
   renderAdminDays(ui.admMonth);
+}
+
+function renderAdminRecords(year){
+  var rec=ensureRecord(year), docs=activeDocs();
+  var usedDates={};
+  docs.forEach(function(d){ usedDates[d.id]=[]; });
+  Object.keys(S.months).sort().forEach(function(mk){
+    if(mk.slice(0,4)!==year) return;
+    var mm=S.months[mk], mo=+mk.slice(5,7), info=monthInfo(mk);
+    for(var d=1; d<=info.days; d++){
+      var dayc=(mm && mm.cells && mm.cells[d]) || {};
+      docs.forEach(function(dc){
+        if(dayc[dc.id]==='L') usedDates[dc.id].push(mo+'/'+d);
+      });
+    }
+  });
+  var html='<div class="ctitle">📊 '+esc(year)+'년 연차(10일) · 보너스 야진휴무 누적</div>';
+  html+='<table class="ltbl"><thead><tr><th>과</th><th>연차 사용</th><th>잔여(10일)</th><th>보너스 야진휴무</th></tr></thead><tbody>';
+  docs.forEach(function(dc){
+    var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : 10;
+    var adj = Number(rec.annualAdj[dc.id]||0);
+    var autoL = usedDates[dc.id].length;
+    var used = Math.max(0, autoL + adj);
+    var rem = quota - used;
+    var bcnt = Number(rec.bonusCount[dc.id]||0);
+    html+='<tr><td class="ldoc">'+esc(docLabel(dc.id))+(usedDates[dc.id].length?'<div class="ldates">'+esc(usedDates[dc.id].join(','))+'</div>':'')+'</td>'+
+      '<td><div class="mctrl"><button type="button" data-ladj="-1" data-doc="'+esc(dc.id)+'">−</button><b>'+used+'</b><button type="button" data-ladj="1" data-doc="'+esc(dc.id)+'">+</button></div></td>'+
+      '<td class="lrem'+(rem<=2?' low':'')+'">'+rem+'일</td>'+
+      '<td><div class="mctrl"><button type="button" data-badj="-1" data-doc="'+esc(dc.id)+'">−</button><b>'+bcnt+'</b><button type="button" data-badj="1" data-doc="'+esc(dc.id)+'">+</button></div></td></tr>';
+  });
+  html+='</tbody></table>';
+  html+='<div class="badd"><select id="bonusDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
+    '<input id="bonusMemo" type="text" maxlength="40" placeholder="보너스 야진휴무 날짜·사유 (예: 2/2 월요일 4명 여유)">'+
+    '<button type="button" id="bonusAdd">기록</button></div>';
+  if(rec.bonusLogs.length){
+    html+='<div class="blog">'+rec.bonusLogs.slice(0,8).map(function(lg){
+      return '<div class="blog-row"><span><b>'+esc(docLabel(lg.doc))+'</b> · '+esc(lg.memo||'보너스 야진휴무')+'</span><button type="button" data-bdel="'+esc(lg.id)+'">삭제</button></div>';
+    }).join('')+'</div>';
+  }
+  var el=$('admRecords');
+  el.innerHTML=html;
+  el.onclick=function(e){
+    var la=e.target.closest('button[data-ladj]');
+    if(la){
+      var doc=la.dataset.doc, delta=+la.dataset.ladj;
+      rec.annualAdj[doc]=Number(rec.annualAdj[doc]||0)+delta;
+      saveRecord(year); renderAdminRecords(year); return;
+    }
+    var ba=e.target.closest('button[data-badj]');
+    if(ba){
+      var doc2=ba.dataset.doc, delta2=+ba.dataset.badj;
+      rec.bonusCount[doc2]=Math.max(0, Number(rec.bonusCount[doc2]||0)+delta2);
+      saveRecord(year); renderAdminRecords(year); return;
+    }
+    var bd=e.target.closest('button[data-bdel]');
+    if(bd){
+      rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.id!==bd.dataset.bdel; });
+      saveRecord(year); renderAdminRecords(year); return;
+    }
+    if(e.target.id==='bonusAdd'){
+      var doc3=$('bonusDoc').value, memo=$('bonusMemo').value.trim();
+      rec.bonusCount[doc3]=Number(rec.bonusCount[doc3]||0)+1;
+      rec.bonusLogs.unshift({id:'b_'+Date.now(), doc:doc3, memo:memo||('보너스 야진휴무 ('+ui.admMonth+')')});
+      saveRecord(year); renderAdminRecords(year);
+      toast('보너스 야진휴무 기록했어요');
+    }
+  };
 }
 
 function dangOptions(sel){
@@ -1241,12 +1392,6 @@ $('viewSeg').addEventListener('click', function(e){
 $('docFilter').addEventListener('click', function(e){
   var b=e.target.closest('button[data-f]'); if(!b) return;
   ui.filter=b.dataset.f;
-  ui.view = (ui.filter==='all') ? 'table' : 'cal';
-  renderSchedule();
-});
-$('statsWrap').addEventListener('click', function(e){
-  var b=e.target.closest('button[data-f]'); if(!b) return;
-  ui.filter = (ui.filter===b.dataset.f) ? 'all' : b.dataset.f;
   ui.view = (ui.filter==='all') ? 'table' : 'cal';
   renderSchedule();
 });

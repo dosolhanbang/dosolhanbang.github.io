@@ -1365,6 +1365,7 @@ function renderAdmin(){
 
 function openAnnualSheet(){
   var rec=ensureRecord(), docs=activeDocs();
+  var selDoc=(docs[0]&&docs[0].id)||'', selYM=ui.admMonth||'2027-01', selDay=1;
   function draw(){
     var html='<div class="rec-grid" style="max-height:50vh;overflow-y:auto">';
     docs.forEach(function(dc){
@@ -1411,25 +1412,30 @@ function openAnnualSheet(){
         '</div></details>';
     }
     html+='</div>';
-    var defYM = ui.admMonth || '2027-01', ymOpts='';
+    var ymOpts='';
     for(var yy=2027; yy<=2028; yy++){
       for(var mm=1; mm<=12; mm++){
         var mk2=yy+'-'+String(mm).padStart(2,'0');
-        ymOpts+='<option value="'+mk2+'"'+(mk2===defYM?' selected':'')+'>'+String(yy).slice(2)+'.'+mm+'월</option>';
+        ymOpts+='<option value="'+mk2+'"'+(mk2===selYM?' selected':'')+'>'+String(yy).slice(2)+'.'+mm+'월</option>';
       }
     }
-    var maxD=monthInfo(defYM).days, dOpts='';
-    for(var dd=1; dd<=maxD; dd++) dOpts+='<option value="'+dd+'">'+dd+'일</option>';
-    html+='<div class="badd"><select id="annDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
+    var maxD=monthInfo(selYM).days, dOpts='';
+    if(selDay>maxD) selDay=maxD;
+    for(var dd=1; dd<=maxD; dd++) dOpts+='<option value="'+dd+'"'+(dd===selDay?' selected':'')+'>'+dd+'일</option>';
+    html+='<div class="badd"><select id="annDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'"'+(dc.id===selDoc?' selected':'')+'>'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
       '<select id="annMon">'+ymOpts+'</select>'+
       '<select id="annDay">'+dOpts+'</select>'+
       '<button type="button" id="annAdd">추가</button></div>';
     openSheet('🏖️ 연차 누적 (시작월~1년 · 10일)', html);
     var sb=$('sheetBody');
     sb.onchange=function(e){
+      if(e.target.id==='annDoc'){ selDoc=e.target.value; return; }
+      if(e.target.id==='annDay'){ selDay=+e.target.value||1; return; }
       if(e.target.id==='annMon'){
-        var nd=monthInfo(e.target.value).days, curD=+$('annDay').value||1, opts='';
-        for(var d0=1; d0<=nd; d0++) opts+='<option value="'+d0+'"'+(d0===Math.min(curD,nd)?' selected':'')+'>'+d0+'일</option>';
+        selYM=e.target.value;
+        var nd=monthInfo(selYM).days, curD=+$('annDay').value||1, opts='';
+        selDay=Math.min(curD,nd);
+        for(var d0=1; d0<=nd; d0++) opts+='<option value="'+d0+'"'+(d0===selDay?' selected':'')+'>'+d0+'일</option>';
         $('annDay').innerHTML=opts;
         return;
       }
@@ -1473,9 +1479,9 @@ function openAnnualSheet(){
         return;
       }
       if(e.target.id==='annAdd'){
-        var doc3=$('annDoc').value, ym3=$('annMon').value, d3=$('annDay').value;
-        var memo=(ym3.slice(0,4)==='2027'?'':ym3.slice(2,4)+'.')+(+ym3.slice(5,7))+'/'+d3;
-        rec.annualLogs.push({id:'l_'+Date.now(), doc:doc3, memo:memo});
+        selDoc=$('annDoc').value; selYM=$('annMon').value; selDay=+$('annDay').value||1;
+        var memo=(selYM.slice(0,4)==='2027'?'':selYM.slice(2,4)+'.')+(+selYM.slice(5,7))+'/'+selDay;
+        rec.annualLogs.push({id:'l_'+Date.now(), doc:selDoc, memo:memo});
         saveRecord('global'); draw();
         toast('연차 날짜를 추가했어요');
       }

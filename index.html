@@ -1001,6 +1001,7 @@ function renderSchedule(){
   var key=ui.schMonth;
   $('schTitle').textContent = fmtMonth(key);
   $('viewSeg').querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===ui.view); });
+  $('docFilter').hidden = (ui.view==='table');
   $('calWrap').hidden = (ui.view!=='cal');
   $('tblWrap').hidden = (ui.view!=='table');
   renderFilters();

@@ -1382,7 +1382,15 @@ function openAnnualSheet(){
           if(dayc[dc.id]==='L') autoDates.push((sY!==+mk.slice(0,4)?yr+'.':'')+mo+'/'+d);
         }
       });
-      var manL = rec.annualLogs.filter(function(x){ return x.doc===dc.id; });
+      var manL = rec.annualLogs.filter(function(x){ return x.doc===dc.id; }).slice().sort(function(a,b){
+        function pDate(lg){
+          if(lg.date) return lg.date;
+          var m=String(lg.memo||'').match(/^(?:(\d{2})\.)?(\d{1,2})\/(\d{1,2})/);
+          if(!m) return '9999-99-99';
+          return (m[1]?'20'+m[1]:'2027')+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
+        }
+        return pDate(a).localeCompare(pDate(b));
+      });
       var used = autoDates.length + manL.length;
       var rem = quota - used;
       var yOpts='';
@@ -1480,8 +1488,9 @@ function openAnnualSheet(){
       }
       if(e.target.id==='annAdd'){
         selDoc=$('annDoc').value; selYM=$('annMon').value; selDay=+$('annDay').value||1;
+        var dtStr=selYM+'-'+String(selDay).padStart(2,'0');
         var memo=(selYM.slice(0,4)==='2027'?'':selYM.slice(2,4)+'.')+(+selYM.slice(5,7))+'/'+selDay;
-        rec.annualLogs.push({id:'l_'+Date.now(), doc:selDoc, memo:memo});
+        rec.annualLogs.push({id:'l_'+Date.now(), doc:selDoc, date:dtStr, memo:memo});
         saveRecord('global'); draw();
         toast('연차 날짜를 추가했어요');
       }

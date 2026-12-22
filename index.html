@@ -331,6 +331,34 @@ main{padding:10px 10px 0}
 .adm-grid-btns button.accent{background:var(--teal);border-color:var(--teal);color:#fff}
 .adm-grid-btns button.warnbtn{border-color:#F1A19E;color:#B3262B;background:#FFF8F8}
 
+.lockbar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px;
+  box-shadow:0 3px 10px rgba(15,80,76,.06);
+}
+.lockbar.locked{background:#F0FAF7;border-color:var(--teal)}
+.lockbar .lstat{font-size:13.5px;font-weight:900;color:#3E5B59}
+.lockbar.locked .lstat{color:var(--teal-d)}
+.lockbar .lbtn{
+  border:0;border-radius:10px;padding:8px 14px;font-size:13.5px;font-weight:900;min-height:40px;
+  background:var(--teal);color:#fff;
+}
+.lockbar.locked .lbtn{background:#fff;color:var(--teal-d);border:1.5px solid var(--teal)}
+.dc.locked{opacity:.72;pointer-events:none}
+
+.tpl-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tpl-chip{
+  border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;
+  font-size:13px;font-weight:900;color:#3F5A58;min-height:38px;
+}
+.tpl-chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.tpl-day{border-top:1px solid #EEF4F3;padding:8px 0}
+.tpl-day:first-child{border-top:0}
+.tpl-dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:13.5px;font-weight:900}
+.tpl-dh.sun{color:var(--sun)}
+.tpl-dh.sat{color:var(--sat)}
+.tpl-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:4px}
+
 .admtip{background:#FFF8E1;border:1px solid #F0DFA8;color:#745000;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:800;margin-top:10px}
 .dc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;box-shadow:0 3px 10px rgba(15,80,76,.06)}
 .dc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -522,6 +550,8 @@ main{padding:10px 10px 0}
           <button type="button" class="mb-btn" id="admNext" aria-label="다음 달">▶</button>
         </div>
 
+        <div class="lockbar" id="admLockBar"></div>
+
         <div class="card adm-tools">
           <div class="ppd-row">
             <span>하루 야간(P) 인원</span>
@@ -532,6 +562,8 @@ main{padding:10px 10px 0}
             </div>
           </div>
           <div class="adm-grid-btns">
+            <button type="button" id="btnTpl">📐 기본폼 설정</button>
+            <button type="button" id="btnApplyTpl">📋 이 달 기본폼 적용</button>
             <button type="button" id="btnApplyReq">📥 희망 신청 반영</button>
             <button type="button" class="accent" id="btnAuto">✨ 야간 자동 배정</button>
             <button type="button" id="btnCopySum">📋 요약 복사</button>
@@ -576,8 +608,24 @@ var SEED_ROSTER = [
   {id:'7', name:'7과', dept:'한방소아과', active:true},
   {id:'8', name:'8과', dept:'한방안·이비인후·피부과', active:true, lead:true}
 ];
-var SEED_SETTINGS = {pin:'5764', pPerDay:3, roster:SEED_ROSTER};
+var SEED_TEMPLATES = [
+  {
+    id:'default',
+    name:'기본 5인 체제',
+    days:{
+      '0':{cells:{'1':'O','7':'O'}, dang:''},
+      '1':{cells:{'1':'O','3':'P','6':'P','7':'P','8':'P'}, dang:'3'},
+      '2':{cells:{'3':'O','6':'O','8':'O'}, dang:'2'},
+      '3':{cells:{'1':'P','3':'O','6':'P','7':'P'}, dang:'1'},
+      '4':{cells:{'1':'O','6':'O','7':'O','8':'O'}, dang:'7'},
+      '5':{cells:{'1':'P','3':'P','7':'O','8':'P'}, dang:'8'},
+      '6':{cells:{'3':'O','6':'O','8':'O'}, dang:''}
+    }
+  }
+];
+var SEED_SETTINGS = {pin:'5764', pPerDay:3, roster:SEED_ROSTER, templates:SEED_TEMPLATES, activeTemplateId:'default'};
 var SEED_2027_01 = {
+  locked:true,
   cells:{
     '1':{'3':'O','7':'O','8':'O'},
     '2':{'3':'O','6':'O','8':'O'},
@@ -687,6 +735,8 @@ function loadAllFromStorage(){
       S.settings.pin = (typeof ps.pin==='string' && ps.pin) ? ps.pin : '5764';
       S.settings.pPerDay = Number(ps.pPerDay) || 3;
       S.settings.roster = (Array.isArray(ps.roster) && ps.roster.length) ? ps.roster : clone(SEED_ROSTER);
+      S.settings.templates = (Array.isArray(ps.templates) && ps.templates.length) ? ps.templates : clone(SEED_TEMPLATES);
+      S.settings.activeTemplateId = ps.activeTemplateId || S.settings.templates[0].id;
     }
     for(var i=0; i<localStorage.length; i++){
       var k = localStorage.key(i);
@@ -770,12 +820,51 @@ function docById(id){
   }
   return null;
 }
+function activeTemplate(){
+  var tpls = S.settings.templates || SEED_TEMPLATES;
+  for(var i=0; i<tpls.length; i++){
+    if(tpls[i].id===S.settings.activeTemplateId) return tpls[i];
+  }
+  return tpls[0];
+}
+function buildMonthFromTemplate(key, tpl){
+  var info=monthInfo(key), t=tpl||activeTemplate();
+  var out={cells:{}, dang:{}, notes:{}, locked:false, templateId:t.id};
+  for(var d=1; d<=info.days; d++){
+    var wd=String(weekdayOf(info.y, info.m, d));
+    var rule=(t.days && t.days[wd]) || {cells:{}, dang:''};
+    if(rule.cells && Object.keys(rule.cells).length) out.cells[d]=clone(rule.cells);
+    if(rule.dang) out.dang[d]=rule.dang;
+  }
+  return out;
+}
+function effectiveMonth(key){
+  if(S.months[key]) return S.months[key];
+  var m=buildMonthFromTemplate(key, activeTemplate());
+  m._preview=true;
+  return m;
+}
 function ensureMonth(key){
-  if(!S.months[key]) S.months[key] = {cells:{}, dang:{}, notes:{}};
+  if(!S.months[key]){
+    S.months[key] = buildMonthFromTemplate(key, activeTemplate());
+  }
   if(!S.months[key].cells) S.months[key].cells = {};
   if(!S.months[key].dang) S.months[key].dang = {};
   if(!S.months[key].notes) S.months[key].notes = {};
   return S.months[key];
+}
+function applyTemplateToUnfinishedMonths(tpl){
+  var count=0;
+  Object.keys(S.months).forEach(function(mk){
+    var m=S.months[mk];
+    if(!m || m.locked) return;
+    var fresh=buildMonthFromTemplate(mk, tpl);
+    fresh.notes = m.notes || {};
+    S.months[mk] = fresh;
+    saveMonth(mk);
+    count++;
+  });
+  return count;
 }
 function latestScheduleMonth(){
   var ks=Object.keys(S.months).sort();
@@ -804,7 +893,7 @@ function docLabel(id){
 
 /* ---------- 통계 ---------- */
 function computeStats(key){
-  var info=monthInfo(key), m=S.months[key], docs=activeDocs();
+  var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs();
   return docs.map(function(doc){
     var P=0,O=0,off=0,L=0,sun=0,dang=0;
     for(var d=1; d<=info.days; d++){
@@ -867,9 +956,10 @@ function renderStats(key){
 }
 
 function renderCal(key){
-  var info=monthInfo(key), m=S.months[key], docs=activeDocs();
+  var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs();
   var total=info.firstDow+info.days, weeks=Math.ceil(total/7);
-  var html = m ? '' : '<div class="empty-month">아직 편성 전인 달이에요 · [⚙️ 대표 편집]에서 만들 수 있어요</div>';
+  var tpl=activeTemplate();
+  var html = m._preview ? '<div class="empty-month">📐 기본폼('+esc(tpl.name)+') 적용 중 · [⚙️ 대표 편집]에서 수정·완료할 수 있어요</div>' : '';
   if(ui.filter!=='all'){
     var fdoc=docById(ui.filter);
     var fst=computeStats(key).filter(function(r){ return r.doc.id===ui.filter; })[0];
@@ -918,7 +1008,7 @@ function renderCal(key){
 }
 
 function renderDetail(key, day){
-  var info=monthInfo(key), m=S.months[key];
+  var info=monthInfo(key), m=effectiveMonth(key);
   var wd=weekdayOf(info.y, info.m, day);
   var dayc=(m && m.cells && m.cells[day]) || {};
   var rows='';
@@ -951,8 +1041,9 @@ function renderDetail(key, day){
 }
 
 function renderTable(key){
-  var info=monthInfo(key), m=S.months[key], docs=activeDocs();
-  var html=(m ? '' : '<div class="empty-month">아직 편성 전인 달이에요 · [⚙️ 대표 편집]에서 만들 수 있어요</div>');
+  var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs();
+  var tpl=activeTemplate();
+  var html = m._preview ? '<div class="empty-month">📐 기본폼('+esc(tpl.name)+') 적용 중 · [⚙️ 대표 편집]에서 수정·완료할 수 있어요</div>' : '';
   html+='<table class="xtable"><thead><tr><th>날짜</th><th>요일</th>';
   docs.forEach(function(d){ html+='<th><b>'+esc(docLabel(d.id))+'</b></th>'; });
   html+='<th>당</th><th>비고</th></tr></thead><tbody>';
@@ -1080,6 +1171,19 @@ function renderAdmin(){
   $('pinGate').hidden=true; $('adminPane').hidden=false;
   $('admTitle').textContent = fmtMonth(ui.admMonth);
   $('ppdVal').textContent = S.settings.pPerDay;
+  var m=effectiveMonth(ui.admMonth), locked=!!m.locked;
+  var lb=$('admLockBar');
+  lb.className='lockbar'+(locked?' locked':'');
+  lb.innerHTML = locked
+    ? '<span class="lstat">🔒 완료 확정됨 (기본폼 변경 시에도 유지)</span><button type="button" class="lbtn" id="btnToggleLock">🔓 완료 해제</button>'
+    : '<span class="lstat">📝 편집 중 (미완료 · 기본폼 변경 반영 대상)</span><button type="button" class="lbtn" id="btnToggleLock">✅ 이 달 완료</button>';
+  $('btnToggleLock').onclick=function(){
+    var mm=ensureMonth(ui.admMonth);
+    mm.locked = !mm.locked;
+    saveMonth(ui.admMonth);
+    renderAdmin();
+    toast(mm.locked ? '🔒 이 달 근무표를 완료(확정)했어요' : '🔓 완료를 해제했어요');
+  };
   renderAdminDays(ui.admMonth);
 }
 
@@ -1095,15 +1199,15 @@ function dangOptions(sel){
 }
 
 function renderAdminDays(key){
-  var info=monthInfo(key), m=S.months[key], docs=activeDocs();
+  var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs(), locked=!!m.locked;
   var html='';
-  if(!m) html+='<div class="admtip">이 달은 아직 근무표가 없어요. 셀을 누르면 새로 만들어집니다.</div>';
+  if(m._preview) html+='<div class="admtip">📐 현재 <b>'+esc(activeTemplate().name)+'</b> 기본폼이 채워져 있어요. 수정하거나 [✅ 이 달 완료]를 누르면 저장됩니다.</div>';
   for(var d=1; d<=info.days; d++){
     var wd=weekdayOf(info.y, info.m, d);
     var dayc=(m && m.cells && m.cells[d]) || {};
     var dang=(m && m.dang && m.dang[d]) || '';
     var note=(m && m.notes && m.notes[d]) || '';
-    html += '<div class="dc" data-day="'+d+'">'+
+    html += '<div class="dc'+(locked?' locked':'')+'" data-day="'+d+'">'+
       '<div class="dc-h"><span class="dc-d '+(wd===0?'sun':wd===6?'sat':'')+'">'+d+'<small>'+WD_KO[wd]+'</small></span>'+
       '<label class="dc-dang">당직 의사 <select class="dsel" data-day="'+d+'">'+dangOptions(dang)+'</select></label></div>'+
       '<div class="dc-cells">'+docs.map(function(dc){
@@ -1305,7 +1409,9 @@ $('admDays').addEventListener('input', function(e){
 
 /* 희망 신청 반영 */
 $('btnApplyReq').onclick=function(){
-  var key=ui.admMonth, reqs=requestsOfMonth(key);
+  var key=ui.admMonth;
+  if(S.months[key] && S.months[key].locked){ toast('🔒 완료된 달이에요. 먼저 [🔓 완료 해제]를 눌러 주세요'); return; }
+  var reqs=requestsOfMonth(key);
   if(!reqs.length){ toast('이 달에는 신청이 없어요'); return; }
   var m=ensureMonth(key), lv=0, cleared=0;
   reqs.forEach(function(r){
@@ -1325,6 +1431,103 @@ $('btnApplyReq').onclick=function(){
   }
   saveMonth(key); renderAdminDays(key);
   toast('📥 반영: 연차·휴진 '+lv+'건 · 야간 P 해제 '+cleared+'건');
+};
+
+/* 이 달 기본폼 적용 */
+$('btnApplyTpl').onclick=function(){
+  var key=ui.admMonth;
+  if(S.months[key] && S.months[key].locked){ toast('🔒 완료된 달이에요. 먼저 [🔓 완료 해제]를 눌러 주세요'); return; }
+  var tpl=activeTemplate(), fresh=buildMonthFromTemplate(key, tpl);
+  if(S.months[key] && S.months[key].notes) fresh.notes=S.months[key].notes;
+  S.months[key]=fresh;
+  saveMonth(key); renderAdmin();
+  toast('📋 '+tpl.name+' 기본폼을 적용했어요');
+};
+
+/* 기본폼 설정 & 선택 */
+$('btnTpl').onclick=function(){
+  var editId = S.settings.activeTemplateId || S.settings.templates[0].id;
+  function getTpl(id){
+    for(var i=0;i<S.settings.templates.length;i++) if(S.settings.templates[i].id===id) return S.settings.templates[i];
+    return S.settings.templates[0];
+  }
+  var draft = clone(getTpl(editId));
+  function draw(){
+    var docs=activeDocs();
+    var html='<div class="tpl-list" id="tplChips">'+S.settings.templates.map(function(t){
+      return '<button type="button" class="tpl-chip'+(t.id===draft.id?' on':'')+'" data-tid="'+esc(t.id)+'">'+esc(t.name)+(t.id===S.settings.activeTemplateId?' ✓':'')+'</button>';
+    }).join('')+'<button type="button" class="tpl-chip" id="tplNew">+ 새 기본폼</button></div>';
+    html+='<input class="reason" id="tplName" type="text" maxlength="20" placeholder="기본폼 이름" value="'+esc(draft.name)+'">';
+    html+='<div style="max-height:42vh;overflow-y:auto;border:1px solid #E6F0EE;border-radius:12px;padding:4px 10px">';
+    [1,2,3,4,5,6,0].forEach(function(wd){
+      var wds=String(wd), rule=(draft.days && draft.days[wds]) || {cells:{},dang:''};
+      var wcls = wd===0?' sun':(wd===6?' sat':'');
+      html+='<div class="tpl-day"><div class="tpl-dh'+wcls+'"><span>'+WD_KO[wd]+'요일</span>'+
+        '<label style="font-size:12px;color:var(--muted);font-weight:800">당직 <select class="dsel tpl-dang" data-wd="'+wds+'">'+dangOptions(rule.dang||'')+'</select></label></div>'+
+        '<div class="tpl-cells">'+docs.map(function(dc){
+          var v=(rule.cells && rule.cells[dc.id])||'';
+          var cls=v==='P'?' xP':v==='O'?' xO':v==='L'?' xL':'';
+          return '<button type="button" class="cbtn'+cls+' tpl-c" data-wd="'+wds+'" data-doc="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>'+(v==='P'?'야':v==='O'?'주':'휴무')+'</span></button>';
+        }).join('')+'</div></div>';
+    });
+    html+='</div>';
+    html+='<div class="hintline">저장하면 현재 기본폼으로 선택되며, <b>[✅ 완료]가 눌리지 않은 이후 달</b>에만 자동 반영돼요. 완료된 달은 바뀌지 않습니다.</div>';
+    html+='<div class="sheet-actions">'+
+      (S.settings.templates.length>1 ? '<button type="button" class="btn2 danger" id="tplDel">삭제</button>' : '<button type="button" class="btn2" id="tplCancel">닫기</button>')+
+      '<button type="button" class="primary" id="tplSave">기본폼 저장 및 적용</button></div>';
+    openSheet('📐 기본폼 설정 · 선택', html);
+
+    $('tplChips').onclick=function(e){
+      var b=e.target.closest('button[data-tid]');
+      if(b){ draft=clone(getTpl(b.dataset.tid)); draw(); return; }
+      if(e.target.id==='tplNew'){
+        var nid='tpl_'+Date.now();
+        var nt={id:nid, name:'새 기본폼 '+(S.settings.templates.length+1), days:clone(draft.days)};
+        S.settings.templates.push(nt);
+        draft=clone(nt);
+        draw();
+      }
+    };
+    $('sheetBody').querySelectorAll('button.tpl-c').forEach(function(btn){
+      btn.onclick=function(){
+        var wd=btn.dataset.wd, doc=btn.dataset.doc;
+        draft.days[wd]=draft.days[wd]||{cells:{},dang:''};
+        var order=['','O','P'], cur=draft.days[wd].cells[doc]||'';
+        var nxt=order[(order.indexOf(cur)+1)%order.length];
+        if(nxt) draft.days[wd].cells[doc]=nxt; else delete draft.days[wd].cells[doc];
+        btn.className='cbtn tpl-c'+(nxt==='P'?' xP':nxt==='O'?' xO':'');
+        btn.querySelector('span').textContent = nxt==='P'?'야':nxt==='O'?'주':'휴무';
+      };
+    });
+    $('sheetBody').querySelectorAll('select.tpl-dang').forEach(function(sel){
+      sel.onchange=function(){
+        var wd=sel.dataset.wd;
+        draft.days[wd]=draft.days[wd]||{cells:{},dang:''};
+        draft.days[wd].dang=sel.value;
+      };
+    });
+    if($('tplCancel')) $('tplCancel').onclick=closeSheet;
+    if($('tplDel')) $('tplDel').onclick=function(){
+      S.settings.templates=S.settings.templates.filter(function(t){ return t.id!==draft.id; });
+      if(S.settings.activeTemplateId===draft.id) S.settings.activeTemplateId=S.settings.templates[0].id;
+      saveSettings();
+      draft=clone(getTpl(S.settings.activeTemplateId));
+      draw();
+      toast('기본폼을 삭제했어요');
+    };
+    $('tplSave').onclick=function(){
+      draft.name=$('tplName').value.trim() || draft.name;
+      for(var i=0;i<S.settings.templates.length;i++){
+        if(S.settings.templates[i].id===draft.id){ S.settings.templates[i]=clone(draft); break; }
+      }
+      S.settings.activeTemplateId=draft.id;
+      saveSettings();
+      var updated=applyTemplateToUnfinishedMonths(draft);
+      closeSheet(); renderAdmin();
+      toast('📐 기본폼 저장! 미완료 달 '+updated+'개에 반영했어요');
+    };
+  }
+  draw();
 };
 
 /* 야진 자동 배정 */
@@ -1386,6 +1589,7 @@ function computeAutoPlan(key){
 
 $('btnAuto').onclick=function(){
   var key=ui.admMonth;
+  if(S.months[key] && S.months[key].locked){ toast('🔒 완료된 달이에요. 먼저 [🔓 완료 해제]를 눌러 주세요'); return; }
   if(!activeDocs().length){ toast('활성 원장님이 없어요'); return; }
   var res=computeAutoPlan(key);
   var html='<div style="font-size:12.5px;color:#5C7371;margin-bottom:6px">월·수·금에 하루 <b>'+S.settings.pPerDay+'명</b> 기준으로 P(야간)를 균형 있게 채웁니다. 연차·휴진은 제외하고 야간 휴무 희망은 최대한 피합니다.</div>';

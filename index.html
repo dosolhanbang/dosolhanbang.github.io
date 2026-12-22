@@ -872,12 +872,25 @@ function saveRecord(year){
   try{ localStorage.setItem(K_REC + year, JSON.stringify(S.records[year])); }catch(e){}
 }
 var DEFAULT_ANNUAL_START = {'1':1,'2':1,'3':4,'6':1,'7':3,'8':1};
-function ensureRecord(year){
-  if(!S.records[year]) S.records[year] = {annualQuota:{}, annualStart:clone(DEFAULT_ANNUAL_START), annualLogs:[], bonusBaseOrder:'18376', bonusQueue:['1','8','3','7','6'], bonusLogs:[]};
-  var r = S.records[year];
+var DEFAULT_ANNUAL_START_YM = {'1':'2027-01','2':'2027-01','3':'2027-04','6':'2027-01','7':'2027-03','8':'2027-01'};
+function ensureRecord(){
+  if(!S.records['global']){
+    if(S.records['2027']){
+      S.records['global'] = clone(S.records['2027']);
+    }else{
+      S.records['global'] = {annualQuota:{}, annualStartYM:clone(DEFAULT_ANNUAL_START_YM), annualLogs:[], annualArchive:[], bonusBaseOrder:'18376', bonusQueue:['1','8','3','7','6'], bonusLogs:[]};
+    }
+  }
+  var r = S.records['global'];
   r.annualQuota = r.annualQuota || {};
-  r.annualStart = r.annualStart || clone(DEFAULT_ANNUAL_START);
+  r.annualStartYM = r.annualStartYM || clone(DEFAULT_ANNUAL_START_YM);
+  if(r.annualStart){
+    Object.keys(r.annualStart).forEach(function(k){
+      if(!r.annualStartYM[k]) r.annualStartYM[k] = '2027-'+String(r.annualStart[k]).padStart(2,'0');
+    });
+  }
   r.annualLogs = r.annualLogs || [];
+  r.annualArchive = r.annualArchive || [];
   r.bonusBaseOrder = r.bonusBaseOrder || '18376';
   if(!Array.isArray(r.bonusQueue) || !r.bonusQueue.length) r.bonusQueue = r.bonusBaseOrder.split('');
   r.bonusLogs = r.bonusLogs || [];
@@ -1335,76 +1348,104 @@ function renderAdmin(){
   renderAdminDays(ui.admMonth);
 }
 
-function renderAdminRequests(key){
-  var reqs=requestsOfMonth(key), el=$('admReqBox');
-  if(!reqs.length){
-    el.innerHTML='<div class="rhead" style="margin-bottom:0"><span>📝 이 달 희망·연차 신청 현황</span><small style="color:var(--muted);font-weight:700">없음</small></div>';
-    return;
-  }
-  el.innerHTML='<div class="rhead"><span>📝 이 달 희망·연차 신청 현황</span><small>'+reqs.length+'건</small></div>'+
-    '<div class="adm-reqchips">'+reqs.map(function(r){
-      var d=+r.date.slice(8,10), m=+r.date.slice(5,7), y=+r.date.slice(0,4);
-      var wd=WD_KO[weekdayOf(y, m, d)];
-      var t=REQ_TYPES[r.type]||{icon:'📝',short:'신청'};
-      return '<span class="adm-rchip">'+t.icon+' '+m+'/'+d+'('+wd+') '+esc(docLabel(r.doc))+' · '+esc(t.short)+(r.reason?'('+esc(r.reason)+')':'')+'</span>';
-    }).join('')+'</div>';
-}
-
-function openAnnualSheet(year){
-  var rec=ensureRecord(year), docs=activeDocs();
+function openAnnualSheet(){
+  var rec=ensureRecord(), docs=activeDocs();
   function draw(){
-    var autoDates={};
-    docs.forEach(function(d){ autoDates[d.id]=[]; });
-    Object.keys(S.months).sort().forEach(function(mk){
-      if(mk.slice(0,4)!==year) return;
-      var mm=S.months[mk], mo=+mk.slice(5,7), info=monthInfo(mk);
-      for(var d=1; d<=info.days; d++){
-        var dayc=(mm && mm.cells && mm.cells[d]) || {};
-        docs.forEach(function(dc){ if(dayc[dc.id]==='L') autoDates[dc.id].push(mo+'/'+d); });
-      }
-    });
-    var html='<div class="rec-grid" style="max-height:52vh;overflow-y:auto">';
+    var html='<div class="rec-grid" style="max-height:50vh;overflow-y:auto">';
     docs.forEach(function(dc){
       var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : 10;
-      var sm = (rec.annualStart[dc.id]!=null) ? Number(rec.annualStart[dc.id]) : (DEFAULT_ANNUAL_START[dc.id]||1);
+      var sYM = rec.annualStartYM[dc.id] || DEFAULT_ANNUAL_START_YM[dc.id] || '2027-01';
+      var eYM = addMonths(sYM, 11);
+      var sY = +sYM.slice(0,4), sM = +sYM.slice(5,7);
+      var autoDates=[];
+      Object.keys(S.months).sort().forEach(function(mk){
+        if(mk < sYM || mk > eYM) return;
+        var mm=S.months[mk], mo=+mk.slice(5,7), yr=mk.slice(2,4), info=monthInfo(mk);
+        for(var d=1; d<=info.days; d++){
+          var dayc=(mm && mm.cells && mm.cells[d]) || {};
+          if(dayc[dc.id]==='L') autoDates.push((sY!==+mk.slice(0,4)?yr+'.':'')+mo+'/'+d);
+        }
+      });
       var manL = rec.annualLogs.filter(function(x){ return x.doc===dc.id; });
-      var used = autoDates[dc.id].length + manL.length;
+      var used = autoDates.length + manL.length;
       var rem = quota - used;
+      var yOpts='';
+      [2026,2027,2028,2029].forEach(function(y){ yOpts+='<option value="'+y+'"'+(y===sY?' selected':'')+'>'+y+'년</option>'; });
       var mOpts='';
-      for(var m=1;m<=12;m++) mOpts+='<option value="'+m+'"'+(m===sm?' selected':'')+'>'+m+'월부터</option>';
-      html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+'<select class="start-sel" data-sdoc="'+esc(dc.id)+'">'+mOpts+'</select></span>'+
-        '<small><b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+')</small></div>'+
+      for(var m=1;m<=12;m++) mOpts+='<option value="'+m+'"'+(m===sM?' selected':'')+'>'+m+'월~</option>';
+      html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+
+        '<select class="start-sel" data-sy="'+esc(dc.id)+'">'+yOpts+'</select>'+
+        '<select class="start-sel" data-sm="'+esc(dc.id)+'">'+mOpts+'</select></span>'+
+        '<small><b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+') '+
+        '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px;margin-left:3px" data-areset="'+esc(dc.id)+'">🔄 리셋</button></small></div>'+
+        '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">적용 기간: '+sYM.replace('-','.')+' ~ '+eYM.replace('-','.')+'</div>'+
         '<div class="rec-chips">'+
-          autoDates[dc.id].map(function(dt){ return '<span class="rchip lv">'+esc(dt)+'</span>'; }).join('')+
+          autoDates.map(function(dt){ return '<span class="rchip lv">'+esc(dt)+'</span>'; }).join('')+
           manL.map(function(lg){ return '<span class="rchip lv">'+esc(lg.memo)+'<button type="button" data-ldel="'+esc(lg.id)+'">×</button></span>'; }).join('')+
-          ((!autoDates[dc.id].length && !manL.length)?'<span class="rec-none">사용 내역 없음</span>':'')+
+          ((!autoDates.length && !manL.length)?'<span class="rec-none">사용 내역 없음</span>':'')+
         '</div></div>';
     });
+    if(rec.annualArchive.length){
+      html+='<details style="margin-top:6px;border:1px solid #E2EEEC;border-radius:10px;padding:8px 10px;background:#F8FBFB">'+
+        '<summary style="font-size:12.5px;font-weight:900;color:var(--muted);cursor:pointer">📁 지난 연차 기록 보기 ('+rec.annualArchive.length+'건)</summary>'+
+        '<div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">'+
+        rec.annualArchive.slice().reverse().map(function(ar){
+          return '<div style="font-size:12px;border-top:1px solid #E9F1EF;padding-top:5px"><b>'+esc(docLabel(ar.doc))+'</b> ('+esc(ar.period)+', '+ar.count+'일): '+
+            (ar.dates && ar.dates.length ? ar.dates.map(esc).join(', ') : '없음')+'</div>';
+        }).join('')+
+        '</div></details>';
+    }
     html+='</div>';
     html+='<div class="badd"><select id="annDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
-      '<input id="annMemo" type="text" maxlength="30" placeholder="연차 날짜·메모 (예: 1/8)">'+
+      '<input id="annMemo" type="text" maxlength="30" placeholder="연차 날짜·메모 (예: 28.1/8)">'+
       '<button type="button" id="annAdd">추가</button></div>';
-    openSheet('🏖️ '+year+'년 연차 누적 (연 10일)', html);
+    openSheet('🏖️ 연차 누적 (시작월~1년 · 10일)', html);
     var sb=$('sheetBody');
     sb.onchange=function(e){
-      var ss=e.target.closest('select.start-sel');
-      if(ss){
-        rec.annualStart[ss.dataset.sdoc]=+ss.value;
-        saveRecord(year);
-        toast(docLabel(ss.dataset.sdoc)+' 시작월을 '+ss.value+'월로 저장했어요');
+      var sy=e.target.closest('select[data-sy]'), sm=e.target.closest('select[data-sm]');
+      if(sy || sm){
+        var doc=(sy||sm).dataset.sy || (sy||sm).dataset.sm;
+        var curYM=rec.annualStartYM[doc] || DEFAULT_ANNUAL_START_YM[doc] || '2027-01';
+        var ny=sy ? +sy.value : +curYM.slice(0,4);
+        var nm=sm ? +sm.value : +curYM.slice(5,7);
+        rec.annualStartYM[doc]=ny+'-'+String(nm).padStart(2,'0');
+        saveRecord('global'); draw();
+        toast(docLabel(doc)+' 시작을 '+ny+'년 '+nm+'월로 저장했어요');
       }
     };
     sb.onclick=function(e){
       var ld=e.target.closest('button[data-ldel]');
       if(ld){
         rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==ld.dataset.ldel; });
-        saveRecord(year); draw(); return;
+        saveRecord('global'); draw(); return;
+      }
+      var arBtn=e.target.closest('button[data-areset]');
+      if(arBtn){
+        var doc2=arBtn.dataset.areset;
+        var sYM2=rec.annualStartYM[doc2] || DEFAULT_ANNUAL_START_YM[doc2] || '2027-01';
+        var eYM2=addMonths(sYM2, 11);
+        var dates2=[];
+        Object.keys(S.months).sort().forEach(function(mk){
+          if(mk < sYM2 || mk > eYM2) return;
+          var mm=S.months[mk], mo=+mk.slice(5,7), info=monthInfo(mk);
+          for(var d=1; d<=info.days; d++){
+            var dayc=(mm && mm.cells && mm.cells[d]) || {};
+            if(dayc[doc2]==='L') dates2.push(mk.slice(2,4)+'.'+mo+'/'+d);
+          }
+        });
+        rec.annualLogs.filter(function(x){ return x.doc===doc2; }).forEach(function(x){ dates2.push(x.memo); });
+        rec.annualArchive.push({id:'ar_'+Date.now(), doc:doc2, period:sYM2.replace('-','.')+'~'+eYM2.replace('-','.'), count:dates2.length, dates:dates2});
+        rec.annualLogs=rec.annualLogs.filter(function(x){ return x.doc!==doc2; });
+        rec.annualStartYM[doc2]=addMonths(sYM2, 12);
+        saveRecord('global'); draw();
+        toast(docLabel(doc2)+' 연차를 새 주기로 리셋했어요 (이전 기록 보관됨)');
+        return;
       }
       if(e.target.id==='annAdd'){
-        var doc=$('annDoc').value, memo=$('annMemo').value.trim();
+        var doc3=$('annDoc').value, memo=$('annMemo').value.trim();
         if(!memo){ toast('날짜를 입력해 주세요'); return; }
-        rec.annualLogs.push({id:'l_'+Date.now(), doc:doc, memo:memo});
-        saveRecord(year); draw();
+        rec.annualLogs.push({id:'l_'+Date.now(), doc:doc3, memo:memo});
+        saveRecord('global'); draw();
         toast('연차 날짜를 추가했어요');
       }
     };
@@ -1412,8 +1453,8 @@ function openAnnualSheet(year){
   draw();
 }
 
-function openBonusSheet(year){
-  var rec=ensureRecord(year), docs=activeDocs();
+function openBonusSheet(){
+  var rec=ensureRecord(), docs=activeDocs();
   var pickedDay=null;
   function draw(){
     var bKey=ui.bonusMonth || ui.admMonth;
@@ -1464,7 +1505,7 @@ function openBonusSheet(year){
       var bd=e.target.closest('button[data-bdel]');
       if(bd){
         rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.id!==bd.dataset.bdel; });
-        saveRecord(year); draw(); return;
+        saveRecord('global'); draw(); return;
       }
       if(e.target.id==='btnBonusOrder'){
         openSheet('🌙 보너스 야진휴무 순서 설정',
@@ -1480,7 +1521,7 @@ function openBonusSheet(year){
           var cur=$('bqCur').value.replace(/\s+/g,'').trim() || base;
           rec.bonusBaseOrder=base;
           rec.bonusQueue=cur.split('');
-          saveRecord(year); draw();
+          saveRecord('global'); draw();
           toast('순서를 저장했어요');
         };
         return;
@@ -1492,7 +1533,7 @@ function openBonusSheet(year){
         if(hasOnDay && pickedDay!==d){
           rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.date!==dt; });
           pickedDay=null;
-          saveRecord(year); draw();
+          saveRecord('global'); draw();
           toast((+bKey.slice(5,7))+'/'+d+' 보너스 야진휴무 취소했어요');
           return;
         }
@@ -1510,12 +1551,27 @@ function openBonusSheet(year){
         var baseArr=rec.bonusBaseOrder.split('');
         if(rec.bonusQueue.length < baseArr.length) rec.bonusQueue = rec.bonusQueue.concat(baseArr);
         pickedDay=null;
-        saveRecord(year); draw();
+        saveRecord('global'); draw();
         toast((+bKey.slice(5,7))+'/'+dt2.slice(8,10)+' '+doc+'과 기록!');
       }
     };
   }
   draw();
+}
+
+function renderAdminRequests(key){
+  var reqs=requestsOfMonth(key), el=$('admReqBox');
+  if(!reqs.length){
+    el.innerHTML='<div class="rhead" style="margin-bottom:0"><span>📝 이 달 희망·연차 신청 현황</span><small style="color:var(--muted);font-weight:700">없음</small></div>';
+    return;
+  }
+  el.innerHTML='<div class="rhead"><span>📝 이 달 희망·연차 신청 현황</span><small>'+reqs.length+'건</small></div>'+
+    '<div class="adm-reqchips">'+reqs.map(function(r){
+      var d=+r.date.slice(8,10), m=+r.date.slice(5,7), y=+r.date.slice(0,4);
+      var wd=WD_KO[weekdayOf(y, m, d)];
+      var t=REQ_TYPES[r.type]||{icon:'📝',short:'신청'};
+      return '<span class="adm-rchip">'+t.icon+' '+m+'/'+d+'('+wd+') '+esc(docLabel(r.doc))+' · '+esc(t.short)+(r.reason?'('+esc(r.reason)+')':'')+'</span>';
+    }).join('')+'</div>';
 }
 
 function dangOptions(sel){
@@ -1742,8 +1798,8 @@ $('admDays').addEventListener('change', function(e){
 });
 
 /* 연차 누적 / 보너스 야진휴무 시트 열기 */
-$('btnAnnual').onclick=function(){ openAnnualSheet(ui.admMonth.slice(0,4)); };
-$('btnBonus').onclick=function(){ ui.bonusMonth=ui.admMonth; openBonusSheet(ui.admMonth.slice(0,4)); };
+$('btnAnnual').onclick=function(){ openAnnualSheet(); };
+$('btnBonus').onclick=function(){ ui.bonusMonth=ui.admMonth; openBonusSheet(); };
 
 /* 이 달 기본폼 적용 */
 $('btnApplyTpl').onclick=function(){

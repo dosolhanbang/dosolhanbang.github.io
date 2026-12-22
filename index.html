@@ -844,7 +844,7 @@ function renderFilters(){
 
 function renderStats(key){
   var st = computeStats(key);
-  var html = '<div class="srow sh"><span>원장님</span><span>야간 P</span><span>주간 O</span><span>휴무·연차</span><span>일요일</span><span>당직 의사</span></div>';
+  var html = '<div class="srow sh"><span>원장님</span><span>야간(야)</span><span>주간(주)</span><span>휴무·연차</span><span>일요일</span><span>당직 의사</span></div>';
   st.forEach(function(r){
     var nm = r.doc.name || (r.doc.id+'과');
     var tail = nm.indexOf(r.doc.id)===0 ? nm.slice(r.doc.id.length) : (' '+nm);
@@ -883,8 +883,8 @@ function renderCal(key){
       var O=docs.filter(function(d){ return dayc[d.id]==='O'; });
       html += '<button type="button" class="cell'+wcl+sel+'" data-day="'+day+'">'+
         '<div class="dn">'+day+'</div>'+
-        (P.length ? '<div class="pchips">'+P.map(function(d){ return '<i class="pchip">P'+esc(d.id)+'</i>'; }).join('')+'</div>' : '')+
-        (O.length ? '<div class="olist">O '+O.map(function(d){ return esc(d.id); }).join('·')+'</div>' : '')+
+        (P.length ? '<div class="pchips">'+P.map(function(d){ return '<i class="pchip">야'+esc(d.id)+'</i>'; }).join('')+'</div>' : '')+
+        (O.length ? '<div class="olist">주 '+O.map(function(d){ return esc(d.id); }).join('·')+'</div>' : '')+
         (dang ? '<span class="dangchip">당 '+esc(dang)+'</span>' : '')+
         (note ? '<span class="notedot" title="'+esc(note)+'">●</span>' : '')+
         (reqs.length ? '<span class="reqdot">📝'+reqs.length+'</span>' : '')+
@@ -913,7 +913,7 @@ function renderDetail(key, day){
   var rows='';
   activeDocs().forEach(function(d){
     var v=dayc[d.id]||'';
-    var badge = v==='P' ? '<span class="tag tp">P 야간</span>' : v==='O' ? '<span class="tag to">O 주간</span>' : v==='L' ? '<span class="tag tl">휴진/연차</span>' : '<span class="tag tx">휴무</span>';
+    var badge = v==='P' ? '<span class="tag tp">야 · 야간</span>' : v==='O' ? '<span class="tag to">주 · 주간</span>' : v==='L' ? '<span class="tag tl">휴진/연차</span>' : '<span class="tag tx">휴무</span>';
     rows += '<div class="dd-row"><span class="dd-name"><b>'+esc(docLabel(d.id))+'</b></span>'+badge+'</div>';
   });
   var dang = m && m.dang ? m.dang[day] : '';
@@ -952,7 +952,7 @@ function renderTable(key){
     docs.forEach(function(dc){
       var v=dayc[dc.id]||'';
       var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':'';
-      html+='<td class="xc '+cls+'">'+(v==='P'?'<b>P</b>':v==='O'?'O':v==='L'?'L':'')+'</td>';
+      html+='<td class="xc '+cls+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':'')+'</td>';
     });
     html+='<td class="xd dangcol">'+esc((m && m.dang && m.dang[d])||'')+'</td>';
     html+='<td class="xn">'+esc((m && m.notes && m.notes[d])||'')+'</td></tr>';
@@ -963,7 +963,7 @@ function renderTable(key){
 
 function renderFoot(key){
   var m=S.months[key];
-  var html='<div class="footline">범례: <span class="lg o">O</span> 주간 근무 · <span class="lg p">P</span> 야간 포함 · <span class="lg l">L</span> 휴진·연차 · 빈칸 휴무 · <b>당</b> 당직 의사</div>';
+  var html='<div class="footline">범례: <span class="lg o">주</span> 주간 근무 · <span class="lg p">야</span> 야간 포함 · <span class="lg l">연</span> 휴진·연차 · 빈칸 휴무 · <b>당</b> 당직 의사</div>';
   if(key==='2027-01'){
     html+='<div class="footline">※ 사진 원본 <b>당직 의사(당)</b> 열의 화요일 칸에 <b>2</b>로 표기되어 있어 그대로 두었습니다 — 2번 원장은 현재 없음 · 대표 편집에서 변경할 수 있어요.</div>';
   }
@@ -1095,7 +1095,7 @@ function renderAdminDays(key){
       '<div class="dc-cells">'+docs.map(function(dc){
         var v=dayc[dc.id]||'';
         var cls = v==='P'?' xP':v==='O'?' xO':v==='L'?' xL':'';
-        return '<button type="button" class="cbtn'+cls+'" data-day="'+d+'" data-doc="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>'+(v==='P'?'야간 P':v==='O'?'주간 O':v==='L'?'연차':'휴무')+'</span></button>';
+        return '<button type="button" class="cbtn'+cls+'" data-day="'+d+'" data-doc="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>'+(v==='P'?'야':v==='O'?'주':v==='L'?'연차':'휴무')+'</span></button>';
       }).join('')+'</div>'+
       '<input class="dc-note" data-day="'+d+'" type="text" maxlength="60" placeholder="비고 메모" value="'+esc(note)+'">'+
       '</div>';
@@ -1273,7 +1273,7 @@ $('admDays').addEventListener('click', function(e){
   saveMonth(key);
   var cls = nxt==='P'?' xP':nxt==='O'?' xO':nxt==='L'?' xL':'';
   b.className='cbtn'+cls;
-  b.querySelector('span').textContent = nxt==='P'?'야간 P':nxt==='O'?'주간 O':nxt==='L'?'연차':'휴무';
+  b.querySelector('span').textContent = nxt==='P'?'야':nxt==='O'?'주':nxt==='L'?'연차':'휴무';
 });
 $('admDays').addEventListener('change', function(e){
   var sel=e.target.closest('select.dsel'); if(!sel) return;
@@ -1505,10 +1505,10 @@ $('btnPin').onclick=function(){
 $('btnPrint').onclick=function(){
   var key=ui.schMonth, info=monthInfo(key), m=S.months[key], docs=activeDocs();
   var st=computeStats(key);
-  var h='<div class="pr-head"><div class="pr-t1">도솔한방병원 아산점 · 진료부 근무표 <b>'+fmtMonth(key)+'</b></div><div class="pr-leg">O 주간 · P 야간 · L 연차 · 당 당직</div></div>';
+  var h='<div class="pr-head"><div class="pr-t1">도솔한방병원 아산점 · 진료부 근무표 <b>'+fmtMonth(key)+'</b></div><div class="pr-leg">주 주간 · 야 야간 · 연 연차 · 당 당직</div></div>';
   h+='<table class="pr-stats"><tr><th>구분</th>'+docs.map(function(d){ return '<th>'+esc(docLabel(d.id))+'</th>'; }).join('')+'</tr>';
-  h+='<tr><td>야간 P</td>'+st.map(function(r){ return '<td>'+r.P+'</td>'; }).join('')+'</tr>';
-  h+='<tr><td>주간 O</td>'+st.map(function(r){ return '<td>'+r.O+'</td>'; }).join('')+'</tr>';
+  h+='<tr><td>야간(야)</td>'+st.map(function(r){ return '<td>'+r.P+'</td>'; }).join('')+'</tr>';
+  h+='<tr><td>주간(주)</td>'+st.map(function(r){ return '<td>'+r.O+'</td>'; }).join('')+'</tr>';
   h+='<tr><td>휴무·연차</td>'+st.map(function(r){ return '<td>'+r.off+'</td>'; }).join('')+'</tr>';
   h+='<tr><td>당직 의사</td>'+st.map(function(r){ return '<td>'+r.dang+'</td>'; }).join('')+'</tr></table>';
   if(ui.view==='table'){
@@ -1516,7 +1516,7 @@ $('btnPrint').onclick=function(){
     h+='<table class="pr-tbl"><thead><tr><th>날짜</th><th>요일</th>'+docs.map(function(d){ return '<th>'+esc(docLabel(d.id))+'</th>'; }).join('')+'<th>당</th><th>비고</th></tr></thead><tbody>';
     for(var d=1; d<=info.days; d++){
       var wd=weekdayOf(info.y, info.m, d), dayc=(m&&m.cells&&m.cells[d])||{};
-      h+='<tr><td>'+d+'</td><td>'+WD_KO[wd]+'</td>'+docs.map(function(dc){ return '<td>'+esc(dayc[dc.id]||'')+'</td>'; }).join('')+'<td>'+esc((m&&m.dang&&m.dang[d])||'')+'</td><td>'+esc((m&&m.notes&&m.notes[d])||'')+'</td></tr>';
+      h+='<tr><td>'+d+'</td><td>'+WD_KO[wd]+'</td>'+docs.map(function(dc){ var cv=dayc[dc.id]||''; return '<td>'+(cv==='P'?'야':cv==='O'?'주':cv==='L'?'연':'')+'</td>'; }).join('')+'<td>'+esc((m&&m.dang&&m.dang[d])||'')+'</td><td>'+esc((m&&m.notes&&m.notes[d])||'')+'</td></tr>';
     }
     h+='</tbody></table>';
   }else{
@@ -1527,10 +1527,10 @@ $('btnPrint').onclick=function(){
       var day=i-info.firstDow+1;
       if(day<1||day>info.days){ h+='<div class="pr-c"></div>'; continue; }
       var dc2=(m&&m.cells&&m.cells[day])||{};
-      var Ps=docs.filter(function(x){return dc2[x.id]==='P';}).map(function(x){return 'P'+x.id;}).join(' ');
+      var Ps=docs.filter(function(x){return dc2[x.id]==='P';}).map(function(x){return '야'+x.id;}).join(' ');
       var Os=docs.filter(function(x){return dc2[x.id]==='O';}).map(function(x){return x.id;}).join('·');
       var dg=(m&&m.dang&&m.dang[day])||'', nt=(m&&m.notes&&m.notes[day])||'';
-      h+='<div class="pr-c"><b>'+day+'</b>'+(Ps?'<div>'+esc(Ps)+'</div>':'')+(Os?'<div>O '+esc(Os)+'</div>':'')+(dg?'<div>당 '+esc(dg)+'</div>':'')+(nt?'<div>'+esc(nt)+'</div>':'')+'</div>';
+      h+='<div class="pr-c"><b>'+day+'</b>'+(Ps?'<div>'+esc(Ps)+'</div>':'')+(Os?'<div>주 '+esc(Os)+'</div>':'')+(dg?'<div>당 '+esc(dg)+'</div>':'')+(nt?'<div>'+esc(nt)+'</div>':'')+'</div>';
     }
     h+='</div>';
   }

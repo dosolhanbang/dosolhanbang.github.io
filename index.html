@@ -1801,6 +1801,7 @@ $('admDays').addEventListener('click', function(e){
         '<button type="button" class="tpl-chip" data-nk="연차">🏖️ 연차</button>'+
         '<button type="button" class="tpl-chip" data-nk="야진휴무">🌙 야진휴무</button>'+
         '<button type="button" class="tpl-chip" data-nk="야진변경">🔄 야진변경</button>'+
+        '<button type="button" class="tpl-chip" data-nk="공휴일휴무">🔴 공휴일휴무</button>'+
       '</div>'+
       '<input class="reason" id="noteInp" type="text" maxlength="60" placeholder="예: 3과 야진 11>13" value="'+esc(curNote)+'">'+
       '<div class="sheet-actions"><button type="button" class="btn2" id="noteClr">지우기</button><button type="button" class="primary" id="noteSave">저장</button></div>';
@@ -1813,7 +1814,7 @@ $('admDays').addEventListener('click', function(e){
     $('noteKinds').onclick=function(ev){
       var b=ev.target.closest('button[data-nk]'); if(!b) return;
       var k=b.dataset.nk, inp=$('noteInp'), cur=inp.value.trim();
-      var add = pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k);
+      var add = (k==='공휴일휴무') ? '공휴일휴무' : (pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k));
       inp.value = cur ? (cur+' / '+add) : add;
       if(k==='야진변경'){ inp.focus(); }
     };

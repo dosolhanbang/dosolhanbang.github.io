@@ -51,6 +51,7 @@ input,select{font-family:inherit;font-size:15px;color:var(--ink)}
   border:1px solid rgba(255,255,255,.45);background:#DBFBE9;color:#0B6E4E;
   border-radius:999px;font-size:11.5px;font-weight:800;padding:6px 10px;white-space:nowrap;
 }
+
 .install-btn{
   border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.16);color:#fff;
   border-radius:999px;font-size:12px;font-weight:800;padding:6px 11px;white-space:nowrap;min-height:32px;
@@ -155,6 +156,7 @@ main{padding:10px 10px 0}
 .cell.sun .dn{color:var(--sun)}
 .cell.sat .dn{color:var(--sat)}
 .cell.sel{outline:3px solid var(--teal);outline-offset:-3px}
+.pchips{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
 .worknums{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;font-size:12.5px;font-weight:900;line-height:1.25;margin-top:1px}
 .wn-o{color:var(--o)}
 .wn-p{color:var(--p)}
@@ -393,6 +395,31 @@ main{padding:10px 10px 0}
 .blog-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #EEF4F3}
 .blog-row button{border:1px solid #F1A19E;background:#fff;color:#B3262B;border-radius:6px;font-size:11.5px;font-weight:800;padding:2px 7px}
 
+/* ---------- 과별 연차/보너스 카드 & 표 형태 대표 편집 ---------- */
+.rec-grid{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.rec-doc{border:1.5px solid #E2EEEC;border-radius:12px;padding:9px 10px;background:#FBFDFD}
+.rec-dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:14px;font-weight:900;color:var(--teal-d)}
+.rec-dh small{font-size:12px;color:var(--muted);font-weight:800}
+.rec-row{display:flex;align-items:flex-start;gap:6px;margin-top:5px;font-size:12.5px}
+.rec-lbl{flex:0 0 74px;font-weight:900;color:#476360;padding-top:2px}
+.rec-chips{flex:1;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.rchip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #C8DDD9;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;color:var(--ink)}
+.rchip.lv{background:var(--l-bg);border-color:#E7C875;color:#6E4B00}
+.rchip.bn{background:#E8F4FF;border-color:#B0CCF0;color:#1D4A85}
+.rchip button{border:0;background:none;padding:0;font-size:13px;font-weight:900;color:#888;line-height:1}
+.rec-none{font-size:12px;color:#93A8A6}
+
+.xtable.edtbl td.edcell{cursor:pointer;user-select:none}
+.xtable.edtbl td.edcell:active{opacity:.65}
+.eds{width:100%;border:0;background:transparent;font-size:12px;font-weight:900;color:var(--dang);text-align:center;padding:2px 0;outline:none}
+.ednote{cursor:pointer;color:#2E524F}
+.ednote.empty{color:#9AB0AE;font-weight:700}
+
+.adm-reqbox{margin-top:8px;padding:9px 11px;font-size:12.5px}
+.adm-reqbox .rhead{font-weight:900;color:var(--teal-d);margin-bottom:5px;display:flex;justify-content:space-between;align-items:center}
+.adm-reqchips{display:flex;flex-wrap:wrap;gap:4px}
+.adm-rchip{display:inline-flex;align-items:center;gap:4px;background:#FFF8E7;border:1px solid #F0D28A;color:#5E4200;border-radius:8px;padding:3px 7px;font-size:12px;font-weight:800}
+
 .admtip{background:#FFF8E1;border:1px solid #F0DFA8;color:#745000;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:800;margin-top:10px}
 .dc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;box-shadow:0 3px 10px rgba(15,80,76,.06)}
 .dc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -598,7 +625,6 @@ main{padding:10px 10px 0}
           <div class="adm-grid-btns">
             <button type="button" id="btnTpl">📐 기본폼 설정</button>
             <button type="button" id="btnApplyTpl">📋 이 달 기본폼 적용</button>
-            <button type="button" id="btnApplyReq">📥 희망 신청 반영</button>
             <button type="button" class="accent" id="btnAuto">✨ 야간 자동 배정</button>
             <button type="button" id="btnCopySum">📋 요약 복사</button>
             <button type="button" id="btnRoster">👥 원장 관리</button>
@@ -608,6 +634,8 @@ main{padding:10px 10px 0}
         </div>
 
         <div class="card" id="admRecords"></div>
+
+        <div class="card adm-reqbox" id="admReqBox"></div>
 
         <div id="admDays"></div>
       </div>
@@ -815,11 +843,10 @@ function saveRecord(year){
   try{ localStorage.setItem(K_REC + year, JSON.stringify(S.records[year])); }catch(e){}
 }
 function ensureRecord(year){
-  if(!S.records[year]) S.records[year] = {annualQuota:{}, annualAdj:{}, bonusCount:{}, bonusLogs:[]};
+  if(!S.records[year]) S.records[year] = {annualQuota:{}, annualLogs:[], bonusLogs:[]};
   var r = S.records[year];
   r.annualQuota = r.annualQuota || {};
-  r.annualAdj = r.annualAdj || {};
-  r.bonusCount = r.bonusCount || {};
+  r.annualLogs = r.annualLogs || [];
   r.bonusLogs = r.bonusLogs || [];
   return r;
 }
@@ -1012,7 +1039,9 @@ function dayChangesHtml(key, d, m, docs, tpl){
     docs.forEach(function(dc){
       var act=dayc[dc.id]||'', base=tCells[dc.id]||'';
       if(act===base) return;
-      if(act==='L') tags.push('<span class="ntag lv">'+esc(docLabel(dc.id))+' 연차휴무</span>');
+      var hasDocNote = manNote && (manNote.indexOf(dc.id+'과 연차')>=0 || manNote.indexOf(dc.id+'과 휴진')>=0 || manNote.indexOf(dc.id+'과 야진')>=0);
+      if(hasDocNote) return;
+      if(act==='L') tags.push('<span class="ntag lv">'+esc(docLabel(dc.id))+' 연차</span>');
       else if(base==='P' && act!=='P') tags.push('<span class="ntag np">'+esc(docLabel(dc.id))+' 야진휴무</span>');
       else if(base!=='P' && act==='P') tags.push('<span class="ntag ap">'+esc(docLabel(dc.id))+' 야진 추가</span>');
       else if(!base && act==='O') tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 주간 추가</span>');
@@ -1272,59 +1301,68 @@ function renderAdmin(){
     toast(mm.locked ? '🔒 이 달 근무표를 완료(확정)했어요' : '🔓 완료를 해제했어요');
   };
   renderAdminRecords(ui.admMonth.slice(0,4));
+  renderAdminRequests(ui.admMonth);
   renderAdminDays(ui.admMonth);
+}
+
+function renderAdminRequests(key){
+  var reqs=requestsOfMonth(key), el=$('admReqBox');
+  if(!reqs.length){
+    el.innerHTML='<div class="rhead" style="margin-bottom:0"><span>📝 이 달 희망·연차 신청 현황</span><small style="color:var(--muted);font-weight:700">없음</small></div>';
+    return;
+  }
+  el.innerHTML='<div class="rhead"><span>📝 이 달 희망·연차 신청 현황</span><small>'+reqs.length+'건</small></div>'+
+    '<div class="adm-reqchips">'+reqs.map(function(r){
+      var d=+r.date.slice(8,10), m=+r.date.slice(5,7), y=+r.date.slice(0,4);
+      var wd=WD_KO[weekdayOf(y, m, d)];
+      var t=REQ_TYPES[r.type]||{icon:'📝',short:'신청'};
+      return '<span class="adm-rchip">'+t.icon+' '+m+'/'+d+'('+wd+') '+esc(docLabel(r.doc))+' · '+esc(t.short)+(r.reason?'('+esc(r.reason)+')':'')+'</span>';
+    }).join('')+'</div>';
 }
 
 function renderAdminRecords(year){
   var rec=ensureRecord(year), docs=activeDocs();
-  var usedDates={};
-  docs.forEach(function(d){ usedDates[d.id]=[]; });
+  var autoDates={};
+  docs.forEach(function(d){ autoDates[d.id]=[]; });
   Object.keys(S.months).sort().forEach(function(mk){
     if(mk.slice(0,4)!==year) return;
     var mm=S.months[mk], mo=+mk.slice(5,7), info=monthInfo(mk);
     for(var d=1; d<=info.days; d++){
       var dayc=(mm && mm.cells && mm.cells[d]) || {};
       docs.forEach(function(dc){
-        if(dayc[dc.id]==='L') usedDates[dc.id].push(mo+'/'+d);
+        if(dayc[dc.id]==='L') autoDates[dc.id].push(mo+'/'+d);
       });
     }
   });
-  var html='<div class="ctitle">📊 '+esc(year)+'년 연차(10일) · 보너스 야진휴무 누적</div>';
-  html+='<table class="ltbl"><thead><tr><th>과</th><th>연차 사용</th><th>잔여(10일)</th><th>보너스 야진휴무</th></tr></thead><tbody>';
+  var html='<div class="ctitle">📊 '+esc(year)+'년 연차(10일) · 보너스 야진휴무 누적</div><div class="rec-grid">';
   docs.forEach(function(dc){
     var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : 10;
-    var adj = Number(rec.annualAdj[dc.id]||0);
-    var autoL = usedDates[dc.id].length;
-    var used = Math.max(0, autoL + adj);
+    var manL = rec.annualLogs.filter(function(x){ return x.doc===dc.id; });
+    var bLogs = rec.bonusLogs.filter(function(x){ return x.doc===dc.id; });
+    var used = autoDates[dc.id].length + manL.length;
     var rem = quota - used;
-    var bcnt = Number(rec.bonusCount[dc.id]||0);
-    html+='<tr><td class="ldoc">'+esc(docLabel(dc.id))+(usedDates[dc.id].length?'<div class="ldates">'+esc(usedDates[dc.id].join(','))+'</div>':'')+'</td>'+
-      '<td><div class="mctrl"><button type="button" data-ladj="-1" data-doc="'+esc(dc.id)+'">−</button><b>'+used+'</b><button type="button" data-ladj="1" data-doc="'+esc(dc.id)+'">+</button></div></td>'+
-      '<td class="lrem'+(rem<=2?' low':'')+'">'+rem+'일</td>'+
-      '<td><div class="mctrl"><button type="button" data-badj="-1" data-doc="'+esc(dc.id)+'">−</button><b>'+bcnt+'</b><button type="button" data-badj="1" data-doc="'+esc(dc.id)+'">+</button></div></td></tr>';
+    html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+'</span><small>연차 <b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+') · 보너스 야진휴무 <b>'+bLogs.length+'회</b></small></div>'+
+      '<div class="rec-row"><span class="rec-lbl">연차 날짜</span><div class="rec-chips">'+
+        autoDates[dc.id].map(function(dt){ return '<span class="rchip lv">'+esc(dt)+'</span>'; }).join('')+
+        manL.map(function(lg){ return '<span class="rchip lv">'+esc(lg.memo)+'<button type="button" data-ldel="'+esc(lg.id)+'">×</button></span>'; }).join('')+
+        ((!autoDates[dc.id].length && !manL.length)?'<span class="rec-none">없음</span>':'')+
+      '</div></div>'+
+      '<div class="rec-row"><span class="rec-lbl">보너스 야진</span><div class="rec-chips">'+
+        bLogs.map(function(lg){ return '<span class="rchip bn">'+esc(lg.memo)+'<button type="button" data-bdel="'+esc(lg.id)+'">×</button></span>'; }).join('')+
+        (!bLogs.length?'<span class="rec-none">없음</span>':'')+
+      '</div></div></div>';
   });
-  html+='</tbody></table>';
-  html+='<div class="badd"><select id="bonusDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
-    '<input id="bonusMemo" type="text" maxlength="40" placeholder="보너스 야진휴무 날짜·사유 (예: 2/2 월요일 4명 여유)">'+
-    '<button type="button" id="bonusAdd">기록</button></div>';
-  if(rec.bonusLogs.length){
-    html+='<div class="blog">'+rec.bonusLogs.slice(0,8).map(function(lg){
-      return '<div class="blog-row"><span><b>'+esc(docLabel(lg.doc))+'</b> · '+esc(lg.memo||'보너스 야진휴무')+'</span><button type="button" data-bdel="'+esc(lg.id)+'">삭제</button></div>';
-    }).join('')+'</div>';
-  }
+  html+='</div>';
+  html+='<div class="badd"><select id="recDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
+    '<select id="recKind" style="width:98px"><option value="bonus">보너스 야진</option><option value="annual">연차</option></select>'+
+    '<input id="recMemo" type="text" maxlength="30" placeholder="날짜·사유 (예: 1/8, 2/2 월)">'+
+    '<button type="button" id="recAdd">추가</button></div>';
   var el=$('admRecords');
   el.innerHTML=html;
   el.onclick=function(e){
-    var la=e.target.closest('button[data-ladj]');
-    if(la){
-      var doc=la.dataset.doc, delta=+la.dataset.ladj;
-      rec.annualAdj[doc]=Number(rec.annualAdj[doc]||0)+delta;
-      saveRecord(year); renderAdminRecords(year); return;
-    }
-    var ba=e.target.closest('button[data-badj]');
-    if(ba){
-      var doc2=ba.dataset.doc, delta2=+ba.dataset.badj;
-      rec.bonusCount[doc2]=Math.max(0, Number(rec.bonusCount[doc2]||0)+delta2);
+    var ld=e.target.closest('button[data-ldel]');
+    if(ld){
+      rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==ld.dataset.ldel; });
       saveRecord(year); renderAdminRecords(year); return;
     }
     var bd=e.target.closest('button[data-bdel]');
@@ -1332,12 +1370,17 @@ function renderAdminRecords(year){
       rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.id!==bd.dataset.bdel; });
       saveRecord(year); renderAdminRecords(year); return;
     }
-    if(e.target.id==='bonusAdd'){
-      var doc3=$('bonusDoc').value, memo=$('bonusMemo').value.trim();
-      rec.bonusCount[doc3]=Number(rec.bonusCount[doc3]||0)+1;
-      rec.bonusLogs.unshift({id:'b_'+Date.now(), doc:doc3, memo:memo||('보너스 야진휴무 ('+ui.admMonth+')')});
+    if(e.target.id==='recAdd'){
+      var doc=$('recDoc').value, kind=$('recKind').value, memo=$('recMemo').value.trim();
+      if(!memo){ toast('날짜나 사유를 입력해 주세요'); return; }
+      if(kind==='annual'){
+        rec.annualLogs.push({id:'l_'+Date.now(), doc:doc, memo:memo});
+        toast('연차 날짜를 추가했어요');
+      }else{
+        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, memo:memo});
+        toast('보너스 야진휴무를 기록했어요');
+      }
       saveRecord(year); renderAdminRecords(year);
-      toast('보너스 야진휴무 기록했어요');
     }
   };
 }
@@ -1356,23 +1399,31 @@ function dangOptions(sel){
 function renderAdminDays(key){
   var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs(), locked=!!m.locked;
   var html='';
-  if(m._preview) html+='<div class="admtip">📐 현재 <b>'+esc(activeTemplate().name)+'</b> 기본폼이 채워져 있어요. 수정하거나 [✅ 이 달 완료]를 누르면 저장됩니다.</div>';
+  if(m._preview) html+='<div class="admtip">📐 현재 <b>'+esc(activeTemplate().name)+'</b> 기본폼이 채워져 있어요. 칸을 탭하면 바로 바뀝니다 (휴무→주→야).</div>';
+  else if(!locked) html+='<div class="admtip">각 과 칸을 탭하면 <b>휴무 → 주 → 야</b> 순서로 바로 바뀝니다. 비고 칸을 탭하면 메모를 적을 수 있어요.</div>';
+  html+='<div class="tblwrap'+(locked?' locked':'')+'"><table class="xtable edtbl"><thead><tr><th>날짜</th><th>요일</th>';
+  docs.forEach(function(d){ html+='<th><b>'+esc(docLabel(d.id))+'</b></th>'; });
+  html+='<th>당</th><th>비고</th></tr></thead><tbody>';
   for(var d=1; d<=info.days; d++){
-    var wd=weekdayOf(info.y, info.m, d);
+    var wd=weekdayOf(info.y, info.m, d), hol=isHoliday(key, d);
     var dayc=(m && m.cells && m.cells[d]) || {};
     var dang=(m && m.dang && m.dang[d]) || '';
     var note=(m && m.notes && m.notes[d]) || '';
-    html += '<div class="dc'+(locked?' locked':'')+'" data-day="'+d+'">'+
-      '<div class="dc-h"><span class="dc-d '+(wd===0?'sun':wd===6?'sat':'')+'">'+d+'<small>'+WD_KO[wd]+'</small></span>'+
-      '<label class="dc-dang">당직 의사 <select class="dsel" data-day="'+d+'">'+dangOptions(dang)+'</select></label></div>'+
-      '<div class="dc-cells">'+docs.map(function(dc){
-        var v=dayc[dc.id]||'';
-        var cls = v==='P'?' xP':v==='O'?' xO':v==='L'?' xL':'';
-        return '<button type="button" class="cbtn'+cls+'" data-day="'+d+'" data-doc="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>'+(v==='P'?'야':v==='O'?'주':v==='L'?'연차':'휴무')+'</span></button>';
-      }).join('')+'</div>'+
-      '<input class="dc-note" data-day="'+d+'" type="text" maxlength="60" placeholder="비고 메모" value="'+esc(note)+'">'+
-      '</div>';
+    var rcls = (wd===0||hol)?'sunrow':(wd===6?'satrow':'');
+    var wcls = (wd===0||hol)?'sun':(wd===6?'sat':'');
+    html+='<tr class="'+rcls+'"><td class="xd dnum">'+d+'</td><td class="xd wdcol '+wcls+'">'+WD_KO[wd]+'</td>';
+    docs.forEach(function(dc){
+      var v=dayc[dc.id]||'';
+      var cls = v==='P'?'xp':v==='O'?'xo':v==='L'?'xl':'';
+      html+='<td class="xc edcell '+cls+'" data-day="'+d+'" data-doc="'+esc(dc.id)+'">'+(v==='P'?'<b>야</b>':v==='O'?'주':v==='L'?'연':'')+'</td>';
+    });
+    html+='<td class="xd dangcol"><select class="eds" data-day="'+d+'"'+(locked?' disabled':'')+'>'+
+      '<option value="">—</option>'+rosterAll().map(function(r){ return '<option value="'+esc(r.id)+'"'+(r.id===dang?' selected':'')+'>'+esc(r.id)+'</option>'; }).join('')+
+      (dang && !rosterAll().some(function(r){ return r.id===dang; }) ? '<option value="'+esc(dang)+'" selected>'+esc(dang)+'</option>' : '')+
+      '</select></td>';
+    html+='<td class="xn ednote'+(note?'':' empty')+'" data-day="'+d+'">'+(note?esc(note):'+')+'</td></tr>';
   }
+  html+='</tbody></table></div>';
   $('admDays').innerHTML=html;
 }
 
@@ -1529,58 +1580,48 @@ $('ppdPlus').onclick=function(){
 };
 
 $('admDays').addEventListener('click', function(e){
-  var b=e.target.closest('button.cbtn'); if(!b) return;
-  var day=+b.dataset.day, doc=b.dataset.doc, key=ui.admMonth;
-  var m=ensureMonth(key);
-  m.cells[day]=m.cells[day]||{};
-  var order=['','O','P','L'];
-  var cur=m.cells[day][doc]||'';
-  var nxt=order[(order.indexOf(cur)+1)%order.length];
-  if(nxt) m.cells[day][doc]=nxt; else delete m.cells[day][doc];
-  saveMonth(key);
-  var cls = nxt==='P'?' xP':nxt==='O'?' xO':nxt==='L'?' xL':'';
-  b.className='cbtn'+cls;
-  b.querySelector('span').textContent = nxt==='P'?'야':nxt==='O'?'주':nxt==='L'?'연차':'휴무';
+  var key=ui.admMonth;
+  if(S.months[key] && S.months[key].locked){
+    if(e.target.closest('td.edcell, td.ednote')) toast('🔒 완료된 달이에요. 먼저 [🔓 완료 해제]를 눌러 주세요');
+    return;
+  }
+  var td=e.target.closest('td.edcell');
+  if(td){
+    var day=+td.dataset.day, doc=td.dataset.doc;
+    var m=ensureMonth(key);
+    m.cells[day]=m.cells[day]||{};
+    var order=['','O','P'];
+    var cur=m.cells[day][doc]||'';
+    var nxt=order[(order.indexOf(cur)+1)%order.length];
+    if(nxt) m.cells[day][doc]=nxt; else delete m.cells[day][doc];
+    saveMonth(key);
+    td.className='xc edcell'+(nxt==='P'?' xp':nxt==='O'?' xo':nxt==='L'?' xl':'');
+    td.innerHTML = nxt==='P'?'<b>야</b>':nxt==='O'?'주':nxt==='L'?'연':'';
+    if(cur==='L' || nxt==='L') renderAdminRecords(key.slice(0,4));
+    return;
+  }
+  var nt=e.target.closest('td.ednote');
+  if(nt){
+    var d2=+nt.dataset.day, m2=ensureMonth(key), curNote=(m2.notes && m2.notes[d2])||'';
+    openSheet(d2+'일 비고 메모', '<input class="reason" id="noteInp" type="text" maxlength="60" placeholder="예: 3과 야진 11>13" value="'+esc(curNote)+'">'+
+      '<div class="sheet-actions"><button type="button" class="btn2" id="noteClr">지우기</button><button type="button" class="primary" id="noteSave">저장</button></div>');
+    $('noteSave').onclick=function(){
+      var v=$('noteInp').value.trim();
+      if(v) m2.notes[d2]=v; else delete m2.notes[d2];
+      saveMonth(key); closeSheet(); renderAdminDays(key);
+    };
+    $('noteClr').onclick=function(){
+      delete m2.notes[d2];
+      saveMonth(key); closeSheet(); renderAdminDays(key);
+    };
+  }
 });
 $('admDays').addEventListener('change', function(e){
-  var sel=e.target.closest('select.dsel'); if(!sel) return;
+  var sel=e.target.closest('select.eds'); if(!sel) return;
   var day=+sel.dataset.day, key=ui.admMonth, m=ensureMonth(key);
   if(sel.value) m.dang[day]=sel.value; else delete m.dang[day];
   saveMonth(key);
 });
-$('admDays').addEventListener('input', function(e){
-  var inp=e.target.closest('input.dc-note'); if(!inp) return;
-  var day=+inp.dataset.day, key=ui.admMonth, m=ensureMonth(key);
-  var val=inp.value.trim();
-  if(val) m.notes[day]=val; else delete m.notes[day];
-  saveMonth(key);
-});
-
-/* 희망 신청 반영 */
-$('btnApplyReq').onclick=function(){
-  var key=ui.admMonth;
-  if(S.months[key] && S.months[key].locked){ toast('🔒 완료된 달이에요. 먼저 [🔓 완료 해제]를 눌러 주세요'); return; }
-  var reqs=requestsOfMonth(key);
-  if(!reqs.length){ toast('이 달에는 신청이 없어요'); return; }
-  var m=ensureMonth(key), lv=0, cleared=0;
-  reqs.forEach(function(r){
-    var day=+r.date.slice(8,10);
-    m.cells[day]=m.cells[day]||{};
-    if(r.type==='leave'){
-      if(m.cells[day][r.doc]!=='L'){ m.cells[day][r.doc]='L'; lv++; }
-    }else if(r.type==='noP'){
-      if(m.cells[day][r.doc]==='P'){ m.cells[day][r.doc]='O'; cleared++; }
-    }
-  });
-  if(!lv && !cleared){
-    var cntLeave=reqs.filter(function(r){ return r.type==='leave'; }).length;
-    var cntNoP=reqs.filter(function(r){ return r.type==='noP'; }).length;
-    toast('반영할 변경이 없어요 (연차 '+cntLeave+' · 야간휴무 '+cntNoP+'건)');
-    return;
-  }
-  saveMonth(key); renderAdminDays(key);
-  toast('📥 반영: 연차·휴진 '+lv+'건 · 야간 P 해제 '+cleared+'건');
-};
 
 /* 이 달 기본폼 적용 */
 $('btnApplyTpl').onclick=function(){

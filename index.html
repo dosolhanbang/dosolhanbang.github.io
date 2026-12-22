@@ -729,6 +729,7 @@ var SEED_2027_01 = {
   },
   notes:{
     '1':'1과 휴진',
+    '4':'6과 진료 4>8',
     '8':'1과 연차 / 6과 진료 4>8',
     '11':'3과 연차',
     '18':'7과 야진휴무',
@@ -1041,7 +1042,7 @@ function dayChangesHtml(key, d, m, docs, tpl){
     docs.forEach(function(dc){
       var act=dayc[dc.id]||'', base=tCells[dc.id]||'';
       if(act===base) return;
-      var hasDocNote = manNote && (manNote.indexOf(dc.id+'과 연차')>=0 || manNote.indexOf(dc.id+'과 휴진')>=0 || manNote.indexOf(dc.id+'과 야진')>=0);
+      var hasDocNote = manNote && (manNote.indexOf(dc.id+'과 연차')>=0 || manNote.indexOf(dc.id+'과 휴진')>=0 || manNote.indexOf(dc.id+'과 야진')>=0 || manNote.indexOf(dc.id+'과 진료')>=0);
       if(hasDocNote) return;
       if(act==='L') tags.push('<span class="ntag lv">'+esc(docLabel(dc.id))+' 연차</span>');
       else if(base==='P' && act!=='P') tags.push('<span class="ntag np">'+esc(docLabel(dc.id))+' 야진휴무</span>');

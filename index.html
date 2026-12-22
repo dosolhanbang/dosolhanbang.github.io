@@ -3,6 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#0F8F86">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="도솔 근무표">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
 <title>도솔한방병원 아산점 · 진료부 근무표</title>
 <style>
 :root{
@@ -16,7 +26,7 @@
   --shadow:0 6px 20px rgba(15,80,76,.10);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;color-scheme:light only}
 body{
   margin:0;background:var(--bg);color:var(--ink);
   font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
@@ -40,6 +50,28 @@ input,select{font-family:inherit;font-size:15px;color:var(--ink)}
 .sbadge{
   border:1px solid rgba(255,255,255,.45);background:#DBFBE9;color:#0B6E4E;
   border-radius:999px;font-size:11.5px;font-weight:800;padding:6px 10px;white-space:nowrap;
+}
+.install-btn{
+  border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.16);color:#fff;
+  border-radius:999px;font-size:12px;font-weight:800;padding:6px 11px;white-space:nowrap;min-height:32px;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.install-btn:active{transform:scale(.96)}
+.install-btn.ready{background:#fff;color:var(--teal-d);border-color:#fff}
+
+/* ---------- 앱 설치 안내 배너 ---------- */
+.install-guide{
+  position:fixed;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;
+  background:#0B3F3C;color:#fff;border-radius:16px;padding:12px 12px 12px 15px;
+  box-shadow:0 10px 28px rgba(4,35,33,.35);z-index:75;animation:fade .18s ease;
+}
+.install-guide .ig-txt{font-size:13px;font-weight:700;line-height:1.4;flex:1}
+.install-guide .ig-txt b{color:#9FF0E3;font-weight:900}
+.install-guide .ig-txt small{display:block;font-size:11.5px;font-weight:600;opacity:.78;margin-top:2px}
+.install-guide .ig-x{
+  border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;
+  width:32px;height:32px;font-size:13px;font-weight:900;flex:0 0 auto;
 }
 
 /* ---------- 탭 ---------- */
@@ -397,6 +429,7 @@ main{padding:10px 10px 0}
       <h1>진료부 근무표</h1>
     </div>
     <div class="top-r">
+      <button type="button" class="install-btn" id="btnInstall">📲 앱 설치</button>
       <span class="sbadge" id="syncBadge">🟢 자동 저장</span>
     </div>
   </header>
@@ -519,6 +552,11 @@ main{padding:10px 10px 0}
     </div>
     <div class="sheet-b" id="sheetBody"></div>
   </div>
+</div>
+
+<div class="install-guide" id="installGuide" hidden role="status" aria-live="polite">
+  <div class="ig-txt" id="installGuideText">브라우저 메뉴(⋮) 또는 공유(□↑) → <b>홈 화면에 추가</b>를 눌러 주세요.<small>한 번 추가하면 다음부터 앱처럼 전체 화면으로 열려요.</small></div>
+  <button type="button" class="ig-x" id="installGuideClose" aria-label="안내 닫기">✕</button>
 </div>
 
 <div class="toast" id="toast" hidden></div>
@@ -1499,6 +1537,73 @@ $('btnPrint').onclick=function(){
   $('printRoot').innerHTML=h;
   window.print();
 };
+
+/* ---------- 앱 설치 (PWA) ---------- */
+var deferredInstallPrompt = null;
+var installGuideTimer = 0;
+function isStandaloneApp(){
+  try{
+    if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if(window.matchMedia && window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+  }catch(e){}
+  return window.navigator.standalone === true;
+}
+function hideInstallGuide(){
+  var g=$('installGuide'); if(g) g.hidden=true;
+  clearTimeout(installGuideTimer);
+}
+function showInstallGuide(){
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var txt = $('installGuideText');
+  if(txt){
+    if(isIOS){
+      txt.innerHTML = '사파리 <b>공유(□↑)</b> 버튼 → <b>홈 화면에 추가</b>를 눌러 주세요.<small>한 번 추가하면 다음부터 앱처럼 전체 화면으로 열려요.</small>';
+    }else{
+      txt.innerHTML = '브라우저 메뉴(⋮) 또는 공유(□↑) → <b>홈 화면에 추가</b>를 눌러 주세요.<small>Chrome은 메뉴에서 <b>앱 설치</b>를 고를 수도 있어요.</small>';
+    }
+  }
+  $('installGuide').hidden = false;
+  clearTimeout(installGuideTimer);
+  installGuideTimer = setTimeout(hideInstallGuide, 12000);
+}
+$('installGuideClose').onclick = hideInstallGuide;
+
+if(isStandaloneApp()){ $('btnInstall').hidden = true; }
+
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  $('btnInstall').classList.add('ready');
+});
+window.addEventListener('appinstalled', function(){
+  deferredInstallPrompt = null;
+  hideInstallGuide();
+  $('btnInstall').hidden = true;
+  toast('📲 홈 화면에 설치했어요');
+});
+$('btnInstall').onclick = function(){
+  if(isStandaloneApp()){ toast('이미 앱처럼 열려 있어요'); return; }
+  if(deferredInstallPrompt){
+    var ev = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    $('btnInstall').classList.remove('ready');
+    ev.prompt();
+    if(ev.userChoice && ev.userChoice.then){
+      ev.userChoice.then(function(r){
+        if(r && r.outcome === 'accepted') toast('📲 홈 화면에 설치했어요');
+      }).catch(function(){});
+    }
+    return;
+  }
+  showInstallGuide();
+};
+
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
 
 loadAllFromStorage();
 render();

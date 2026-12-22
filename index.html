@@ -1411,12 +1411,28 @@ function openAnnualSheet(){
         '</div></details>';
     }
     html+='</div>';
+    var defYM = ui.admMonth || '2027-01', ymOpts='';
+    for(var yy=2027; yy<=2028; yy++){
+      for(var mm=1; mm<=12; mm++){
+        var mk2=yy+'-'+String(mm).padStart(2,'0');
+        ymOpts+='<option value="'+mk2+'"'+(mk2===defYM?' selected':'')+'>'+String(yy).slice(2)+'.'+mm+'월</option>';
+      }
+    }
+    var maxD=monthInfo(defYM).days, dOpts='';
+    for(var dd=1; dd<=maxD; dd++) dOpts+='<option value="'+dd+'">'+dd+'일</option>';
     html+='<div class="badd"><select id="annDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'">'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
-      '<input id="annMemo" type="text" maxlength="30" placeholder="연차 날짜·메모 (예: 28.1/8)">'+
+      '<select id="annMon">'+ymOpts+'</select>'+
+      '<select id="annDay">'+dOpts+'</select>'+
       '<button type="button" id="annAdd">추가</button></div>';
     openSheet('🏖️ 연차 누적 (시작월~1년 · 10일)', html);
     var sb=$('sheetBody');
     sb.onchange=function(e){
+      if(e.target.id==='annMon'){
+        var nd=monthInfo(e.target.value).days, curD=+$('annDay').value||1, opts='';
+        for(var d0=1; d0<=nd; d0++) opts+='<option value="'+d0+'"'+(d0===Math.min(curD,nd)?' selected':'')+'>'+d0+'일</option>';
+        $('annDay').innerHTML=opts;
+        return;
+      }
       var sy=e.target.closest('select[data-sy]'), sm=e.target.closest('select[data-sm]');
       if(sy || sm){
         var doc=(sy||sm).dataset.sy || (sy||sm).dataset.sm;
@@ -1457,8 +1473,8 @@ function openAnnualSheet(){
         return;
       }
       if(e.target.id==='annAdd'){
-        var doc3=$('annDoc').value, memo=$('annMemo').value.trim();
-        if(!memo){ toast('날짜를 입력해 주세요'); return; }
+        var doc3=$('annDoc').value, ym3=$('annMon').value, d3=$('annDay').value;
+        var memo=(ym3.slice(0,4)==='2027'?'':ym3.slice(2,4)+'.')+(+ym3.slice(5,7))+'/'+d3;
         rec.annualLogs.push({id:'l_'+Date.now(), doc:doc3, memo:memo});
         saveRecord('global'); draw();
         toast('연차 날짜를 추가했어요');

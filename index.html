@@ -1137,14 +1137,13 @@ function dayChangesHtml(key, d, m, docs, tpl){
   var tRule=(tpl.days && tpl.days[String(wd)]) || {cells:{}};
   var tCells=tRule.cells || {};
   var manNote = (m.notes && m.notes[d]) ? m.notes[d].trim() : '';
-  if(manNote) return '<span class="nman">'+formatNoteHtml(manNote)+'</span>';
   if(m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='') return '';
   var tags=[];
   if(!hol){
     docs.forEach(function(dc){
       var act=dayc[dc.id]||'', base=tCells[dc.id]||'';
       if(act===base) return;
-      var hasDocNote = manNote && (manNote.indexOf(dc.id+'과 연차')>=0 || manNote.indexOf(dc.id+'과 휴진')>=0 || manNote.indexOf(dc.id+'과 야진')>=0 || manNote.indexOf(dc.id+'과 진료')>=0);
+      var hasDocNote = manNote && (manNote.indexOf(dc.id+'과 연차')>=0 || manNote.indexOf(dc.id+'과 휴진')>=0 || manNote.indexOf(dc.id+'과 야진')>=0 || manNote.indexOf(dc.id+'과 진료')>=0 || manNote.indexOf(dc.id+'과 공휴일')>=0);
       if(hasDocNote) return;
       if(act==='L') tags.push('<span class="ntag lv">'+esc(docLabel(dc.id))+' 연차</span>');
       else if(act==='W' && base!=='W') tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 병동</span>');
@@ -1155,7 +1154,7 @@ function dayChangesHtml(key, d, m, docs, tpl){
       else if(base==='O' && !act) tags.push('<span class="ntag">'+esc(docLabel(dc.id))+' 휴무</span>');
     });
   }
-  return tags.join(' ') + (manNote ? (tags.length?' ':'')+'<span class="nman">'+esc(manNote)+'</span>' : '');
+  return (manNote ? '<span class="nman">'+formatNoteHtml(manNote)+'</span>' : '') + (manNote && tags.length ? ' · ' : '') + tags.join(' ');
 }
 
 function bonusMonthSummaryHtml(mk, logs, withDel){

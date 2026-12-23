@@ -409,6 +409,12 @@ main{padding:10px 10px 0}
 .rchip.lv{background:var(--l-bg);border-color:#E7C875;color:#6E4B00}
 .rchip.bn{background:#E8F4FF;border-color:#B0CCF0;color:#1D4A85}
 .rchip.add{background:#EDF7F5;border:1px dashed var(--teal);color:var(--teal-d);cursor:pointer}
+.ann-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(52px,1fr);gap:3px;margin-top:4px;overflow-x:auto;padding-bottom:2px}
+.ann-cell{border-radius:7px;min-height:30px;padding:4px 3px;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:2px;position:relative;text-align:center;white-space:nowrap}
+.ann-cell.filled{background:var(--l-bg);border:1px solid #E7C875;color:#6E4B00}
+.ann-cell.filled button{border:0;background:none;padding:0 1px;font-size:12px;font-weight:900;color:#9A7010;line-height:1;cursor:pointer}
+.ann-cell.slot{background:#F7FBFA;border:1px dashed #B8D4D0;color:#7FA39E;cursor:pointer}
+.ann-cell.slot:active{background:#E3F2EF}
 .rchip button{border:0;background:none;padding:0;font-size:13px;font-weight:900;color:#888;line-height:1}
 .rec-none{font-size:12px;color:#93A8A6}
 
@@ -1525,21 +1531,35 @@ function openAnnualSheet(){
       [2026,2027,2028,2029].forEach(function(y){ yOpts+='<option value="'+y+'"'+(y===sY?' selected':'')+'>'+y+'년</option>'; });
       var mOpts='';
       for(var m=1;m<=12;m++) mOpts+='<option value="'+m+'"'+(m===sM?' selected':'')+'>'+m+'월~</option>';
+      var items=[];
+      autoDates.forEach(function(dt){
+        items.push({label:fmtChipDate(dt, sY), sortKey:dt, id:null});
+      });
+      manL.forEach(function(lg){
+        var pd=parseLogDate(lg);
+        items.push({label:pd?fmtChipDate(pd, sY):lg.memo, sortKey:pd||'9999-99-99', id:lg.id});
+      });
+      items.sort(function(a,b){ return a.sortKey.localeCompare(b.sortKey); });
+      var totalSlots=Math.max(quota, 10, items.length);
+      var gridHtml='<div class="ann-grid">';
+      for(var si=0; si<totalSlots; si++){
+        if(si<items.length){
+          var it=items[si];
+          gridHtml+='<div class="ann-cell filled"><span>'+esc(it.label)+'</span>'+
+            (it.id?'<button type="button" data-ldel="'+esc(it.id)+'">×</button>':'')+
+          '</div>';
+        } else {
+          gridHtml+='<button type="button" class="ann-cell slot" data-aadd="'+esc(dc.id)+'">'+(si===items.length?'＋ 추가':(si+1))+'</button>';
+        }
+      }
+      gridHtml+='</div>'+(items.length>=totalSlots?'<div style="margin-top:4px;text-align:right"><button type="button" class="rchip add" data-aadd="'+esc(dc.id)+'">＋ 추가</button></div>':'');
       html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+
         '<select class="start-sel" data-sy="'+esc(dc.id)+'">'+yOpts+'</select>'+
         '<select class="start-sel" data-sm="'+esc(dc.id)+'">'+mOpts+'</select></span>'+
         '<small><b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+') '+
         '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px;margin-left:3px" data-areset="'+esc(dc.id)+'">🔄 리셋</button></small></div>'+
-        '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">적용 기간: '+sYM.replace('-','.')+' ~ '+eYM.replace('-','.')+'</div>'+
-        '<div class="rec-chips">'+
-          autoDates.map(function(dt){ return '<span class="rchip lv">'+esc(fmtChipDate(dt, sY))+'</span>'; }).join('')+
-          manL.map(function(lg){
-            var pd=parseLogDate(lg);
-            var lbl=pd ? fmtChipDate(pd, sY) : lg.memo;
-            return '<span class="rchip lv">'+esc(lbl)+'<button type="button" data-ldel="'+esc(lg.id)+'">×</button></span>';
-          }).join('')+
-          '<button type="button" class="rchip add" data-aadd="'+esc(dc.id)+'">＋ 추가</button>'+
-        '</div></div>';
+        '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">적용 기간: '+sYM.replace('-','.')+' ~ '+eYM.replace('-','.')+'</div>'+
+        gridHtml+'</div>';
     });
     if(rec.annualArchive.length){
       html+='<details style="margin-top:6px;border:1px solid #E2EEEC;border-radius:10px;padding:8px 10px;background:#F8FBFB">'+

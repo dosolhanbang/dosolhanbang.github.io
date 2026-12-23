@@ -1653,6 +1653,14 @@ function openBonusSheet(){
       if(bd){
         var targetLg=rec.bonusLogs.find(function(x){ return x.id===bd.dataset.bdel; });
         rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.id!==bd.dataset.bdel; });
+        if(targetLg){
+          if(targetLg.refilled && targetLg.queueSnap){
+            rec.bonusQueue=targetLg.queueSnap.split('');
+          } else {
+            var insIdx=(typeof targetLg.pickedIdx==='number')?Math.min(targetLg.pickedIdx, rec.bonusQueue.length):0;
+            rec.bonusQueue.splice(insIdx, 0, targetLg.doc);
+          }
+        }
         if(targetLg && targetLg.date){
           var mkDel=targetLg.date.slice(0,7), dyDel=+targetLg.date.slice(8,10);
           var mDel=ensureMonth(mkDel);
@@ -1692,6 +1700,14 @@ function openBonusSheet(){
         var dayLogs=rec.bonusLogs.filter(function(x){ return x.date===dt; });
         if(dayLogs.length && pickedDay!==d && pickedQueueIdx==null){
           rec.bonusLogs=rec.bonusLogs.filter(function(x){ return x.date!==dt; });
+          dayLogs.slice().reverse().forEach(function(lg){
+            if(lg.refilled && lg.queueSnap){
+              rec.bonusQueue=lg.queueSnap.split('');
+            } else {
+              var insIdx2=(typeof lg.pickedIdx==='number')?Math.min(lg.pickedIdx, rec.bonusQueue.length):0;
+              rec.bonusQueue.splice(insIdx2, 0, lg.doc);
+            }
+          });
           var mDay=ensureMonth(bKey);
           if(mDay.notes && mDay.notes[d]){
             dayLogs.forEach(function(lg){
@@ -1715,9 +1731,11 @@ function openBonusSheet(){
         var doc=pickedDoc, dt2=dateKeyOf(bKey, pickedDay);
         var wd=WD_KO[weekdayOf(+bKey.slice(0,4), +bKey.slice(5,7), pickedDay)];
         var qSnap=rec.bonusQueue.join('');
-        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt2, queueSnap:qSnap, memo:(+bKey.slice(5,7))+'/'+pickedDay+'('+wd+') '+doc+'과'});
-        rec.bonusQueue.splice(pickedQueueIdx, 1);
-        if(!rec.bonusQueue.length) rec.bonusQueue=(rec.bonusBaseOrder||'18376').split('');
+        var pIdx=pickedQueueIdx;
+        rec.bonusQueue.splice(pIdx, 1);
+        var refilled=false;
+        if(!rec.bonusQueue.length){ rec.bonusQueue=(rec.bonusBaseOrder||'18376').split(''); refilled=true; }
+        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt2, queueSnap:qSnap, pickedIdx:pIdx, refilled:refilled, memo:(+bKey.slice(5,7))+'/'+pickedDay+'('+wd+') '+doc+'과'});
         var mTarget=ensureMonth(bKey);
         mTarget.notes=mTarget.notes||{};
         var phraseNew=doc+'과 야진휴무 ['+qSnap+']';

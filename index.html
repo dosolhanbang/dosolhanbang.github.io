@@ -424,7 +424,7 @@ main{padding:10px 10px 0}
   background:#F4FAF9;border:1.5px solid #CBE3DF;border-radius:12px;padding:8px 10px;margin-bottom:8px;
 }
 .bq-seq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px;font-weight:900;color:#5D7472}
-.bq-item{padding:1px 3px}
+.bq-item{border:0;background:none;cursor:pointer;padding:2px 4px;font:inherit}
 .bq-item.cur{color:#D6343A;font-size:18px;border-bottom:3px solid #D6343A}
 .bq-edit{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:800;color:var(--teal-d)}
 .bcal-head{display:flex;align-items:center;justify-content:space-between;margin:8px 0 6px}
@@ -1596,7 +1596,7 @@ function openBonusSheet(){
     var pickedDoc=(pickedQueueIdx!=null)?rec.bonusQueue[pickedQueueIdx]:null;
     var html='<div class="bqueue-box"><div class="bq-seq">'+
       rec.bonusQueue.slice(0, 10).map(function(id, idx){
-        return '<button type="button" class="bq-item'+(pickedQueueIdx===idx?' cur':'')+'" data-bqidx="'+idx+'" style="border:0;background:none;cursor:pointer;padding:2px 4px">'+esc(id)+'</button>';
+        return '<button type="button" class="bq-item'+(pickedQueueIdx===idx?' cur':'')+'" data-bqidx="'+idx+'">'+esc(id)+'</button>';
       }).join('')+
       '</div><button type="button" class="bq-edit" id="btnBonusOrder">순서 수정</button></div>';
     html+='<div class="bcal-head"><button type="button" id="bPrev">◀</button><b>'+fmtMonth(bKey)+'</b><button type="button" id="bNext">▶</button></div>';

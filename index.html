@@ -1913,8 +1913,11 @@ function renderAdminDays(key){
       '</select></td>';
     var cleared = (m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='');
     var fullChg = cleared ? '' : dayChangesHtml(key, d, m, docs, tpl);
-    var edNoteHtml = fullChg ? (note ? fullChg : '<span style="opacity:.6;font-size:10px">자동: '+fullChg+'</span>') : '+';
-    html+='<td class="xn ednote'+(fullChg?'':' empty')+'" data-day="'+d+'">'+edNoteHtml+'</td></tr>';
+    var dtKey = dateKeyOf(key, d);
+    var hasBonusOnDay = (ensureRecord().bonusLogs||[]).some(function(lg){ return lg.date===dtKey; });
+    var bonusMark = hasBonusOnDay ? ' <span style="background:#E8F4FF;color:#1D4A85;border:1px solid #B0CCF0;border-radius:4px;padding:0 3px;font-size:9px;font-weight:900">보</span>' : '';
+    var edNoteHtml = (fullChg ? (note ? fullChg : '<span style="opacity:.6;font-size:10px">자동: '+fullChg+'</span>') : '+') + bonusMark;
+    html+='<td class="xn ednote'+(fullChg||hasBonusOnDay?'':' empty')+'" data-day="'+d+'">'+edNoteHtml+'</td></tr>';
   }
   html+='</tbody></table></div>';
   $('admDays').innerHTML=html;
@@ -2135,6 +2138,7 @@ $('admDays').addEventListener('click', function(e){
       '<div class="tpl-list" id="noteKinds" style="margin-bottom:6px">'+
         '<button type="button" class="tpl-chip" data-nk="연차">🏖️ 연차</button>'+
         '<button type="button" class="tpl-chip" data-nk="야진휴무">🌙 야진휴무</button>'+
+        '<button type="button" class="tpl-chip" data-nk="보너스 야진휴무">🌙 보너스 야진휴무</button>'+
         '<button type="button" class="tpl-chip" data-nk="야진변경">🔄 야진변경</button>'+
         '<button type="button" class="tpl-chip" data-nk="공휴일휴무">🔴 공휴일휴무</button>'+
         '<button type="button" class="tpl-chip" id="noteNewLine">➕ 줄 추가</button>'+
@@ -2161,7 +2165,21 @@ $('admDays').addEventListener('click', function(e){
       if(k==='야진변경'){ inp.focus(); }
     };
     $('noteSave').onclick=function(){
-      var v=$('noteInp').value.trim();
+      var rawV=$('noteInp').value.trim();
+      var bonusDocs=[];
+      var cleanLines=[];
+      if(rawV){
+        rawV.split('\n').forEach(function(line){
+          var mb=line.match(/(\d+)과\s*보너스\s*야진휴무/);
+          if(mb){
+            bonusDocs.push(mb[1]);
+            cleanLines.push(line.replace(/(\d+)과\s*보너스\s*야진휴무/g, '$1과 야진휴무'));
+          } else {
+            cleanLines.push(line);
+          }
+        });
+      }
+      var v=cleanLines.join('\n').trim();
       if(v) m2.notes[d2]=v; else delete m2.notes[d2];
       if(v){
         m2.cells=m2.cells||{};
@@ -2173,8 +2191,29 @@ $('admDays').addEventListener('click', function(e){
           if(mY){ m2.cells[d2][mY[1]]='O'; }
         });
       }
+      if(bonusDocs.length){
+        var recB=ensureRecord();
+        var dtB=dateKeyOf(key, d2);
+        var wdB=WD_KO[weekdayOf(+key.slice(0,4), +key.slice(5,7), d2)];
+        bonusDocs.forEach(function(bDoc){
+          var exists=recB.bonusLogs.some(function(x){ return x.date===dtB && x.doc===bDoc; });
+          if(exists) return;
+          var qSnap=recB.bonusQueue.join('');
+          var pIdx=recB.bonusQueue.indexOf(bDoc);
+          var refilled=false;
+          if(pIdx>=0){
+            recB.bonusQueue.splice(pIdx, 1);
+            if(!recB.bonusQueue.length){ recB.bonusQueue=(recB.bonusBaseOrder||'18376').split(''); refilled=true; }
+          } else {
+            pIdx=null;
+          }
+          recB.bonusLogs.push({id:'b_'+Date.now()+'_'+bDoc, doc:bDoc, date:dtB, queueSnap:qSnap, pickedIdx:pIdx, refilled:refilled, memo:(+key.slice(5,7))+'/'+d2+'('+wdB+') '+bDoc+'과'});
+        });
+        saveRecord('global');
+      }
       saveMonth(key); closeSheet(); renderAdminDays(key);
-      if(/\d+과\s*연차/.test(v)) toast('연차 누적란에도 추가되었습니다');
+      if(bonusDocs.length) toast('보너스 야진휴무에도 기록되었습니다');
+      else if(/\d+과\s*연차/.test(v)) toast('연차 누적란에도 추가되었습니다');
     };
     $('noteClr').onclick=function(){
       m2.notes[d2]='';

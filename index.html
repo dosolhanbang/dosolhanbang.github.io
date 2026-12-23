@@ -1914,10 +1914,16 @@ function renderAdminDays(key){
     var cleared = (m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='');
     var fullChg = cleared ? '' : dayChangesHtml(key, d, m, docs, tpl);
     var dtKey = dateKeyOf(key, d);
-    var hasBonusOnDay = (ensureRecord().bonusLogs||[]).some(function(lg){ return lg.date===dtKey; });
-    var bonusMark = hasBonusOnDay ? ' <span style="background:#E8F4FF;color:#1D4A85;border:1px solid #B0CCF0;border-radius:4px;padding:0 3px;font-size:9px;font-weight:900">보</span>' : '';
-    var edNoteHtml = (fullChg ? (note ? fullChg : '<span style="opacity:.6;font-size:10px">자동: '+fullChg+'</span>') : '+') + bonusMark;
-    html+='<td class="xn ednote'+(fullChg||hasBonusOnDay?'':' empty')+'" data-day="'+d+'">'+edNoteHtml+'</td></tr>';
+    var bonusDocsDay = (ensureRecord().bonusLogs||[]).filter(function(lg){ return lg.date===dtKey; }).map(function(lg){ return lg.doc; });
+    if(bonusDocsDay.length){
+      bonusDocsDay.forEach(function(bDoc){
+        var re=new RegExp('('+bDoc+'과\\s*야진휴무)(?!\\(보\\))', 'g');
+        if(fullChg && re.test(fullChg)) fullChg=fullChg.replace(re, '$1<b style="color:#1D4A85">(보)</b>');
+        else fullChg=(fullChg?fullChg+' · ':'')+'<span class="nman">'+esc(bDoc)+'과 야진휴무<b style="color:#1D4A85">(보)</b></span>';
+      });
+    }
+    var edNoteHtml = fullChg ? (note || bonusDocsDay.length ? fullChg : '<span style="opacity:.6;font-size:10px">자동: '+fullChg+'</span>') : '+';
+    html+='<td class="xn ednote'+(fullChg?'':' empty')+'" data-day="'+d+'">'+edNoteHtml+'</td></tr>';
   }
   html+='</tbody></table></div>';
   $('admDays').innerHTML=html;
@@ -2131,7 +2137,16 @@ $('admDays').addEventListener('click', function(e){
   if(nt){
     var d2=+nt.dataset.day, m2=ensureMonth(key), curNote=(m2.notes && m2.notes[d2])||'';
     var docs2=activeDocs(), pickedDoc=(docs2[0]&&docs2[0].id)||'';
-    var nHtml='<div class="hintline" style="margin-top:0">과를 고른 뒤 아래 사유를 누르면 바로 입력돼요 (직접 수정도 가능)</div>'+
+    var prefill=curNote;
+    if(!prefill && !(m2.notes && Object.prototype.hasOwnProperty.call(m2.notes, d2) && m2.notes[d2]==='')){
+      var rawChg=dayChangesHtml(key, d2, m2, docs2, templateOfMonth(m2));
+      if(rawChg){
+        var tmpDiv=document.createElement('div');
+        tmpDiv.innerHTML=rawChg.replace(/<\/span>\s*<span/g, '</span>\n<span');
+        prefill=(tmpDiv.textContent||'').replace(/\s*·\s*/g, '\n').trim();
+      }
+    }
+    var nHtml='<div class="hintline" style="margin-top:0">과를 고른 뒤 아래 사유를 누르면 바로 입력·변경돼요 (직접 수정도 가능)</div>'+
       '<div class="who-grid" id="noteWho" style="margin-bottom:8px">'+docs2.map(function(dc){
         return '<button type="button" class="whobtn'+(dc.id===pickedDoc?' on':'')+'" data-nw="'+esc(dc.id)+'"><b>'+esc(dc.id)+'</b><span>과</span></button>';
       }).join('')+'</div>'+
@@ -2143,7 +2158,7 @@ $('admDays').addEventListener('click', function(e){
         '<button type="button" class="tpl-chip" data-nk="공휴일휴무">🔴 공휴일휴무</button>'+
         '<button type="button" class="tpl-chip" id="noteNewLine">➕ 줄 추가</button>'+
       '</div>'+
-      '<textarea class="reason" id="noteInp" rows="3" maxlength="160" style="width:100%;min-height:76px;line-height:1.45;resize:vertical;font-family:inherit" placeholder="예: 3과 야진 11>13">'+esc(curNote)+'</textarea>'+
+      '<textarea class="reason" id="noteInp" rows="3" maxlength="160" style="width:100%;min-height:76px;line-height:1.45;resize:vertical;font-family:inherit" placeholder="예: 3과 야진 11>13">'+esc(prefill)+'</textarea>'+
       '<div class="sheet-actions"><button type="button" class="btn2" id="noteClr">지우기</button><button type="button" class="primary" id="noteSave">저장</button></div>';
     openSheet(d2+'일 비고 메모', nHtml);
     $('noteWho').onclick=function(ev){
@@ -2161,7 +2176,16 @@ $('admDays').addEventListener('click', function(e){
       var b=ev.target.closest('button[data-nk]'); if(!b) return;
       var k=b.dataset.nk, inp=$('noteInp'), cur=inp.value.replace(/\s+$/,'');
       var add = pickedDoc+'과 '+(k==='야진변경'?'야진변경 ':k);
-      inp.value = cur ? (cur+'\n'+add) : add;
+      if(!cur){
+        inp.value = add;
+      } else {
+        var lines=cur.split('\n'), replaced=false;
+        var reDoc=new RegExp('^'+pickedDoc+'과\\s+');
+        for(var li=0; li<lines.length; li++){
+          if(reDoc.test(lines[li].trim())){ lines[li]=add; replaced=true; break; }
+        }
+        inp.value = replaced ? lines.join('\n') : (cur+'\n'+add);
+      }
       if(k==='야진변경'){ inp.focus(); }
     };
     $('noteSave').onclick=function(){

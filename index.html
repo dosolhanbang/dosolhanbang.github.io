@@ -1507,9 +1507,11 @@ function openAnnualSheet(){
           var dy=+cell.dataset.aday;
           var dt=calYM+'-'+String(dy).padStart(2,'0');
           if(manMap[dt]){
-            rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==manMap[dt]; });
+            rec.annualLogs=rec.annualLogs.filter(function(x){ return !(x.doc===pickingDoc && parseLogDate(x)===dt); });
             saveRecord('global'); draw();
             toast((+calYM.slice(5,7))+'/'+dy+' 연차를 취소했어요');
+          } else if(autoSet[dt]){
+            toast('근무표/비고에 이미 연차로 기록된 날이에요');
           } else {
             var memo=(calYM.slice(0,4)==='2027'?'':calYM.slice(2,4)+'.')+(+calYM.slice(5,7))+'/'+dy;
             rec.annualLogs.push({id:'l_'+Date.now(), doc:pickingDoc, date:dt, memo:memo});
@@ -1537,14 +1539,18 @@ function openAnnualSheet(){
       [2026,2027,2028,2029].forEach(function(y){ yOpts+='<option value="'+y+'"'+(y===sY?' selected':'')+'>'+y+'년</option>'; });
       var mOpts='';
       for(var m=1;m<=12;m++) mOpts+='<option value="'+m+'"'+(m===sM?' selected':'')+'>'+m+'월~</option>';
-      var items=[];
+      var items=[], seenDt={};
       autoDates.forEach(function(dt){
+        if(seenDt[dt]) return;
+        seenDt[dt]=true;
         var p=dt.split('-'), y=+p[0], mo=+p[1], dy=+p[2], wd=new Date(y,mo-1,dy).getDay();
         items.push({d:(sY!==y?String(y).slice(2)+'.':'')+mo+'/'+dy, w:'('+'일월화수목금토'[wd]+')', sortKey:dt, ym:dt.slice(0,7), id:null});
       });
       manL.forEach(function(lg){
         var pd=parseLogDate(lg);
         if(pd){
+          if(seenDt[pd]) return;
+          seenDt[pd]=true;
           var p=pd.split('-'), y=+p[0], mo=+p[1], dy=+p[2], wd=new Date(y,mo-1,dy).getDay();
           items.push({d:(sY!==y?String(y).slice(2)+'.':'')+mo+'/'+dy, w:'('+'일월화수목금토'[wd]+')', sortKey:pd, ym:pd.slice(0,7), id:lg.id});
         } else {
@@ -1552,6 +1558,8 @@ function openAnnualSheet(){
         }
       });
       items.sort(function(a,b){ return a.sortKey.localeCompare(b.sortKey); });
+      var used = items.length;
+      var rem = quota - used;
       var totalSlots=Math.max(quota, 10, items.length);
       var gridHtml='<div class="ann-grid">';
       for(var si=0; si<totalSlots; si++){

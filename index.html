@@ -1438,13 +1438,18 @@ function openAnnualSheet(){
     return (baseY!==y?String(y).slice(2)+'.':'')+m+'/'+d+'('+'일월화수목금토'[wd]+')';
   }
   function getAutoDates(docId, sYM, eYM){
-    var res=[];
+    var res=[], seen={};
+    var pat=new RegExp('(?:^|[^0-9])'+docId+'과\\s*연차');
     Object.keys(S.months).sort().forEach(function(mk){
       if(mk < sYM || mk > eYM) return;
       var mm=S.months[mk], info=monthInfo(mk);
       for(var d=1; d<=info.days; d++){
         var dayc=(mm && mm.cells && mm.cells[d]) || {};
-        if(dayc[docId]==='L') res.push(mk+'-'+String(d).padStart(2,'0'));
+        var note=(mm && mm.notes && mm.notes[d]) ? String(mm.notes[d]) : '';
+        if(dayc[docId]==='L' || (note && pat.test(note))){
+          var dt=mk+'-'+String(d).padStart(2,'0');
+          if(!seen[dt]){ seen[dt]=true; res.push(dt); }
+        }
       }
     });
     return res;
@@ -1659,14 +1664,8 @@ function openAnnualSheet(){
         var doc2=arBtn.dataset.areset;
         var sYM2=rec.annualStartYM[doc2] || DEFAULT_ANNUAL_START_YM[doc2] || '2027-01';
         var eYM2=addMonths(sYM2, 11);
-        var dates2=[];
-        Object.keys(S.months).sort().forEach(function(mk){
-          if(mk < sYM2 || mk > eYM2) return;
-          var mm=S.months[mk], mo=+mk.slice(5,7), info=monthInfo(mk);
-          for(var d=1; d<=info.days; d++){
-            var dayc=(mm && mm.cells && mm.cells[d]) || {};
-            if(dayc[doc2]==='L') dates2.push(mk.slice(2,4)+'.'+mo+'/'+d);
-          }
+        var dates2=getAutoDates(doc2, sYM2, eYM2).map(function(dt){
+          return dt.slice(2,4)+'.'+(+dt.slice(5,7))+'/'+(+dt.slice(8,10));
         });
         rec.annualLogs.filter(function(x){ return x.doc===doc2; }).forEach(function(x){ dates2.push(x.memo); });
         rec.annualArchive.push({id:'ar_'+Date.now(), doc:doc2, period:sYM2.replace('-','.')+'~'+eYM2.replace('-','.'), count:dates2.length, dates:dates2});

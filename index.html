@@ -1554,7 +1554,6 @@ function openAnnualSheet(){
           var it=items[si];
           gridHtml+='<button type="button" class="ann-cell filled" data-aadd="'+esc(dc.id)+'" data-aym="'+esc(it.ym)+'">'+
             '<span class="ad-d">'+esc(it.d)+'</span>'+
-            (it.w?'<span class="ad-w">'+esc(it.w)+'</span>':'')+
           '</button>';
         } else {
           gridHtml+='<button type="button" class="ann-cell slot" data-aadd="'+esc(dc.id)+'">'+(si===items.length?'＋':(si+1))+'</button>';

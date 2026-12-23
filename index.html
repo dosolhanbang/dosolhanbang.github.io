@@ -1151,6 +1151,22 @@ function dayChangesHtml(key, d, m, docs, tpl){
   return tags.join(' ') + (manNote ? (tags.length?' ':'')+'<span class="nman">'+esc(manNote)+'</span>' : '');
 }
 
+function bonusMonthSummaryHtml(mk, logs, withDel){
+  if(!logs || !logs.length) return '';
+  var sorted=logs.slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
+  var baseSeq=(sorted[0] && sorted[0].queueSnap) ? sorted[0].queueSnap : ((ensureRecord().bonusBaseOrder)||'18376');
+  var used={};
+  sorted.forEach(function(lg){ used[lg.doc]=true; });
+  var items=sorted.map(function(lg){
+    var dy=lg.date ? (+lg.date.slice(8,10)) : '';
+    var txt=(dy?dy+'일 ':'')+esc(lg.doc)+'과';
+    return withDel ? '<span style="display:inline-flex;align-items:center;gap:2px">'+txt+'<button type="button" data-bdel="'+esc(lg.id)+'" style="border:0;background:none;padding:0 2px;font-size:12px;font-weight:900;color:#888;cursor:pointer">×</button></span>' : txt;
+  }).join(', ');
+  var seqHtml=baseSeq.split('').map(function(ch){
+    return used[ch] ? '<u style="color:#D6343A;text-decoration-thickness:2px">'+esc(ch)+'</u>' : esc(ch);
+  }).join('');
+  return items+' <span style="letter-spacing:1.5px;font-weight:900;margin-left:6px">'+seqHtml+'</span>';
+}
 function renderNotesSummary(key){
   var info=monthInfo(key), m=effectiveMonth(key), docs=activeDocs();
   var tpl=templateOfMonth(m);
@@ -1162,6 +1178,10 @@ function renderNotesSummary(key){
       var dcls = (wd===0||hol)?' sun':(wd===6?' sat':'');
       rows.push('<div class="noteitem"><span class="ndate'+dcls+'">'+d+'일('+WD_KO[wd]+')</span><span class="ntext">'+chg+'</span></div>');
     }
+  }
+  var bLogs=(ensureRecord().bonusLogs||[]).filter(function(lg){ return lg.date && lg.date.slice(0,7)===key; });
+  if(bLogs.length){
+    rows.push('<div class="noteitem"><span class="ndate" style="color:#1D4A85">🌙 야진휴무</span><span class="ntext">'+bonusMonthSummaryHtml(key, bLogs, false)+'</span></div>');
   }
   $('notesSummary').innerHTML = rows.length
     ? rows.join('')
@@ -1628,14 +1648,15 @@ function openBonusSheet(){
     html+='<div class="hintline" style="margin-top:8px">'+hint+'</div>';
     html+='<div class="sheet-actions" style="margin-top:8px"><button type="button" class="primary" id="btnBonusConfirm"'+((pickedDoc && pickedDay)?'':' disabled style="opacity:.45"')+'>확인 (비고란 기록)</button></div>';
     if(rec.bonusLogs.length){
-      html+='<div class="rec-chips" style="margin-top:8px">'+rec.bonusLogs.slice().reverse().map(function(lg){
-        var qh='';
-        if(lg.queueSnap){
-          qh=' <span style="letter-spacing:1px;font-weight:900;margin-left:2px">'+lg.queueSnap.split('').map(function(ch){
-            return ch===lg.doc ? '<u style="color:#D6343A;text-decoration-thickness:2px">'+esc(ch)+'</u>' : esc(ch);
-          }).join('')+'</span>';
-        }
-        return '<span class="rchip bn">'+esc(lg.memo)+' 야진휴무'+qh+'<button type="button" data-bdel="'+esc(lg.id)+'">×</button></span>';
+      var byMon={};
+      rec.bonusLogs.forEach(function(lg){
+        var mk=lg.date ? lg.date.slice(0,7) : '기타';
+        byMon[mk]=byMon[mk]||[];
+        byMon[mk].push(lg);
+      });
+      html+='<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">'+Object.keys(byMon).sort().reverse().map(function(mk){
+        var mLbl=mk==='기타'?'기타':((+mk.slice(5,7))+'월');
+        return '<div class="rchip bn" style="border-radius:10px;padding:5px 9px;justify-content:flex-start;flex-wrap:wrap"><b>'+mLbl+':</b> '+bonusMonthSummaryHtml(mk, byMon[mk], true)+'</div>';
       }).join('')+'</div>';
     }
     openSheet('🌙 보너스 야진휴무', html);
@@ -1738,7 +1759,7 @@ function openBonusSheet(){
         rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt2, queueSnap:qSnap, pickedIdx:pIdx, refilled:refilled, memo:(+bKey.slice(5,7))+'/'+pickedDay+'('+wd+') '+doc+'과'});
         var mTarget=ensureMonth(bKey);
         mTarget.notes=mTarget.notes||{};
-        var phraseNew=doc+'과 야진휴무 ['+qSnap+']';
+        var phraseNew=doc+'과 야진휴무';
         var curN=String(mTarget.notes[pickedDay]||'').trim();
         if(!curN) mTarget.notes[pickedDay]=phraseNew;
         else if(curN.split('\n').map(function(x){ return x.trim(); }).indexOf(phraseNew)<0) mTarget.notes[pickedDay]=curN+'\n'+phraseNew;

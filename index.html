@@ -1400,7 +1400,7 @@ function openAnnualSheet(){
     if(p.length!==3) return dtStr;
     var y=+p[0], m=+p[1], d=+p[2];
     var wd=new Date(y, m-1, d).getDay();
-    return (baseY!==y?String(y).slice(2)+'.':'')+m+'/'+d+'('+DOW[wd]+')';
+    return (baseY!==y?String(y).slice(2)+'.':'')+m+'/'+d+'('+'일월화수목금토'[wd]+')';
   }
   function getAutoDates(docId, sYM, eYM){
     var res=[];

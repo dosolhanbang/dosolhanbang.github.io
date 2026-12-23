@@ -1429,7 +1429,7 @@ function renderAdmin(){
 
 function openAnnualSheet(){
   var rec=ensureRecord(), docs=activeDocs();
-  var pickingDoc=null, calYM=ui.admMonth||'2027-01';
+  var pickingDoc=null, calYM=ui.admMonth||'2027-01', editingArId=null, arDetailsOpen=false;
   function fmtChipDate(dtStr, baseY){
     var p=dtStr.split('-');
     if(p.length!==3) return dtStr;
@@ -1569,12 +1569,30 @@ function openAnnualSheet(){
         gridHtml+'</div>';
     });
     if(rec.annualArchive.length){
-      html+='<details style="margin-top:6px;border:1px solid #E2EEEC;border-radius:10px;padding:8px 10px;background:#F8FBFB">'+
+      html+='<details id="arDetails"'+(arDetailsOpen?' open':'')+' style="margin-top:6px;border:1px solid #E2EEEC;border-radius:10px;padding:8px 10px;background:#F8FBFB">'+
         '<summary style="font-size:12.5px;font-weight:900;color:var(--muted);cursor:pointer">📁 지난 연차 기록 보기 ('+rec.annualArchive.length+'건)</summary>'+
-        '<div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">'+
+        '<div style="margin-top:6px;display:flex;flex-direction:column;gap:8px">'+
         rec.annualArchive.slice().reverse().map(function(ar){
-          return '<div style="font-size:12px;border-top:1px solid #E9F1EF;padding-top:5px"><b>'+esc(docLabel(ar.doc))+'</b> ('+esc(ar.period)+', '+ar.count+'일): '+
-            (ar.dates && ar.dates.length ? ar.dates.map(esc).join(', ') : '없음')+'</div>';
+          if(editingArId===ar.id){
+            return '<div style="font-size:12px;border-top:1px solid #E9F1EF;padding-top:6px;display:flex;flex-direction:column;gap:4px">'+
+              '<div><b>'+esc(docLabel(ar.doc))+'</b> 수정</div>'+
+              '<input id="arEdPeriod" class="reason" style="margin:0;padding:5px 8px;font-size:12px" value="'+esc(ar.period)+'" placeholder="적용 기간">'+
+              '<input id="arEdDates" class="reason" style="margin:0;padding:5px 8px;font-size:12px" value="'+esc((ar.dates||[]).join(', '))+'" placeholder="날짜 (쉼표로 구분, 예: 1/8, 2/14)">'+
+              '<div style="display:flex;gap:6px;justify-content:flex-end">'+
+                '<button type="button" class="bq-edit" id="arEdCancel">취소</button>'+
+                '<button type="button" class="bq-edit" id="arEdSave" style="background:var(--teal);color:#fff;border-color:var(--teal)">저장</button>'+
+              '</div></div>';
+          }
+          return '<div style="font-size:12px;border-top:1px solid #E9F1EF;padding-top:6px">'+
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">'+
+              '<span><b>'+esc(docLabel(ar.doc))+'</b> ('+esc(ar.period)+', '+ar.count+'일)</span>'+
+              '<span style="display:inline-flex;gap:4px;flex-shrink:0">'+
+                '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px" data-aredit="'+esc(ar.id)+'">수정</button>'+
+                '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px;color:#C92A2A;border-color:#F3C6C6" data-ardel="'+esc(ar.id)+'">삭제</button>'+
+              '</span>'+
+            '</div>'+
+            '<div style="color:var(--ink);margin-top:2px">'+(ar.dates && ar.dates.length ? ar.dates.map(esc).join(', ') : '없음')+'</div>'+
+          '</div>';
         }).join('')+
         '</div></details>';
     }
@@ -1594,6 +1612,37 @@ function openAnnualSheet(){
       }
     };
     sb.onclick=function(e){
+      var arEditBtn=e.target.closest('button[data-aredit]');
+      if(arEditBtn){
+        editingArId=arEditBtn.dataset.aredit;
+        arDetailsOpen=true;
+        draw(); return;
+      }
+      if(e.target.id==='arEdCancel'){
+        editingArId=null; arDetailsOpen=true; draw(); return;
+      }
+      if(e.target.id==='arEdSave'){
+        var targetAr=rec.annualArchive.find(function(x){ return x.id===editingArId; });
+        if(targetAr){
+          var pVal=($('arEdPeriod')?$('arEdPeriod').value:'').trim();
+          var dVal=($('arEdDates')?$('arEdDates').value:'').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+          if(pVal) targetAr.period=pVal;
+          targetAr.dates=dVal;
+          targetAr.count=dVal.length;
+          saveRecord('global');
+        }
+        editingArId=null; arDetailsOpen=true; draw();
+        toast('지난 연차 기록을 수정했어요');
+        return;
+      }
+      var arDelBtn=e.target.closest('button[data-ardel]');
+      if(arDelBtn){
+        rec.annualArchive=rec.annualArchive.filter(function(x){ return x.id!==arDelBtn.dataset.ardel; });
+        saveRecord('global');
+        editingArId=null; arDetailsOpen=true; draw();
+        toast('지난 연차 기록을 삭제했어요');
+        return;
+      }
       var addBtn=e.target.closest('button[data-aadd]');
       if(addBtn){
         pickingDoc=addBtn.dataset.aadd;

@@ -1842,6 +1842,9 @@ function openBonusSheet(){
         rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt2, queueSnap:qSnap, pickedIdx:pIdx, refilled:refilled, memo:(+bKey.slice(5,7))+'/'+pickedDay+'('+wd+') '+doc+'과'});
         var mTarget=ensureMonth(bKey);
         mTarget.notes=mTarget.notes||{};
+        mTarget.cells=mTarget.cells||{};
+        mTarget.cells[pickedDay]=mTarget.cells[pickedDay]||{};
+        mTarget.cells[pickedDay][doc]='O';
         var phraseNew=doc+'과 야진휴무';
         var curN=String(mTarget.notes[pickedDay]||'').trim();
         if(!curN) mTarget.notes[pickedDay]=phraseNew;
@@ -2158,6 +2161,16 @@ $('admDays').addEventListener('click', function(e){
     $('noteSave').onclick=function(){
       var v=$('noteInp').value.trim();
       if(v) m2.notes[d2]=v; else delete m2.notes[d2];
+      if(v){
+        m2.cells=m2.cells||{};
+        m2.cells[d2]=m2.cells[d2]||{};
+        v.split('\n').forEach(function(line){
+          var mL=line.match(/(\d+)과\s*(연차|공휴일휴무)/);
+          if(mL){ delete m2.cells[d2][mL[1]]; }
+          var mY=line.match(/(\d+)과\s*야진휴무/);
+          if(mY){ m2.cells[d2][mY[1]]='O'; }
+        });
+      }
       saveMonth(key); closeSheet(); renderAdminDays(key);
       if(/\d+과\s*연차/.test(v)) toast('연차 누적란에도 추가되었습니다');
     };

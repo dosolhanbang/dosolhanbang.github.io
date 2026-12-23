@@ -1911,9 +1911,10 @@ function renderAdminDays(key){
       '<option value="">—</option>'+rosterAll().map(function(r){ return '<option value="'+esc(r.id)+'"'+(r.id===dang?' selected':'')+'>'+esc(r.id)+'</option>'; }).join('')+
       (dang && !rosterAll().some(function(r){ return r.id===dang; }) ? '<option value="'+esc(dang)+'" selected>'+esc(dang)+'</option>' : '')+
       '</select></td>';
-    var autoChg = (!note && !(m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='')) ? dayChangesHtml(key, d, m, docs, tpl) : '';
-    var edNoteHtml = note ? esc(note) : (autoChg ? '<span style="opacity:.6;font-size:10px">자동: '+autoChg+'</span>' : '+');
-    html+='<td class="xn ednote'+(note||autoChg?'':' empty')+'" data-day="'+d+'">'+edNoteHtml+'</td></tr>';
+    var cleared = (m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='');
+    var fullChg = cleared ? '' : dayChangesHtml(key, d, m, docs, tpl);
+    var edNoteHtml = fullChg ? (note ? fullChg : '<span style="opacity:.6;font-size:10px">자동: '+fullChg+'</span>') : '+';
+    html+='<td class="xn ednote'+(fullChg?'':' empty')+'" data-day="'+d+'">'+edNoteHtml+'</td></tr>';
   }
   html+='</tbody></table></div>';
   $('admDays').innerHTML=html;
@@ -2114,10 +2115,12 @@ $('admDays').addEventListener('click', function(e){
     td.className='xc edcell'+(nxt==='P'?' xp':nxt==='O'?' xo':nxt==='L'?' xl':nxt==='W'?' xw':nxt==='WO'?' xwo':'');
     td.innerHTML = nxt==='P'?'<b>야</b>':nxt==='O'?'주':nxt==='L'?'연':nxt==='W'?'병동':nxt==='WO'?'병+외':'';
     var rowNoteCell = td.parentNode && td.parentNode.querySelector('td.ednote');
-    if(rowNoteCell && !((m.notes && m.notes[day]) || (m.notes && Object.prototype.hasOwnProperty.call(m.notes, day) && m.notes[day]===''))){
+    var hasCleared = (m.notes && Object.prototype.hasOwnProperty.call(m.notes, day) && m.notes[day]==='');
+    if(rowNoteCell && !hasCleared){
+      var hasMan = !!(m.notes && m.notes[day]);
       var ac = dayChangesHtml(key, day, m, activeDocs(), templateOfMonth(m));
       rowNoteCell.className = 'xn ednote' + (ac ? '' : ' empty');
-      rowNoteCell.innerHTML = ac ? '<span style="opacity:.6;font-size:10px">자동: '+ac+'</span>' : '+';
+      rowNoteCell.innerHTML = ac ? (hasMan ? ac : '<span style="opacity:.6;font-size:10px">자동: '+ac+'</span>') : '+';
     }
     return;
   }

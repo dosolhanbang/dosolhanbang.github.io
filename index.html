@@ -1116,13 +1116,21 @@ function templateOfMonth(m){
   return activeTemplate();
 }
 
+function formatNoteHtml(txt){
+  return esc(txt).replace(/(\d+)과\s*야진휴무\s*\[([0-9]+)\]/g, function(_, docId, seq){
+    var seqHtml=seq.split('').map(function(ch){
+      return ch===docId ? '<u style="color:#D6343A;text-decoration-thickness:2px">'+ch+'</u>' : ch;
+    }).join('');
+    return docId+'과 야진휴무 <span style="letter-spacing:1px;font-weight:900;margin-left:2px">'+seqHtml+'</span>';
+  });
+}
 function dayChangesHtml(key, d, m, docs, tpl){
   var info=monthInfo(key), wd=weekdayOf(info.y, info.m, d), hol=isHoliday(key, d);
   var dayc=(m.cells && m.cells[d]) || {};
   var tRule=(tpl.days && tpl.days[String(wd)]) || {cells:{}};
   var tCells=tRule.cells || {};
   var manNote = (m.notes && m.notes[d]) ? m.notes[d].trim() : '';
-  if(manNote) return '<span class="nman">'+esc(manNote)+'</span>';
+  if(manNote) return '<span class="nman">'+formatNoteHtml(manNote)+'</span>';
   if(m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='') return '';
   var tags=[];
   if(!hol){
@@ -1621,7 +1629,13 @@ function openBonusSheet(){
     html+='<div class="sheet-actions" style="margin-top:8px"><button type="button" class="primary" id="btnBonusConfirm"'+((pickedDoc && pickedDay)?'':' disabled style="opacity:.45"')+'>확인 (비고란 기록)</button></div>';
     if(rec.bonusLogs.length){
       html+='<div class="rec-chips" style="margin-top:8px">'+rec.bonusLogs.slice().reverse().map(function(lg){
-        return '<span class="rchip bn">'+esc(lg.memo)+'<button type="button" data-bdel="'+esc(lg.id)+'">×</button></span>';
+        var qh='';
+        if(lg.queueSnap){
+          qh=' <span style="letter-spacing:1px;font-weight:900;margin-left:2px">'+lg.queueSnap.split('').map(function(ch){
+            return ch===lg.doc ? '<u style="color:#D6343A;text-decoration-thickness:2px">'+esc(ch)+'</u>' : esc(ch);
+          }).join('')+'</span>';
+        }
+        return '<span class="rchip bn">'+esc(lg.memo)+' 야진휴무'+qh+'<button type="button" data-bdel="'+esc(lg.id)+'">×</button></span>';
       }).join('')+'</div>';
     }
     openSheet('🌙 보너스 야진휴무', html);
@@ -1644,10 +1658,11 @@ function openBonusSheet(){
           var mDel=ensureMonth(mkDel);
           if(mDel.notes && mDel.notes[dyDel]){
             var phrase=targetLg.doc+'과 야진휴무';
-            var lines=String(mDel.notes[dyDel]).split('\n').filter(function(ln){ return ln.trim()!==phrase; });
+            var lines=String(mDel.notes[dyDel]).split('\n').filter(function(ln){ return ln.trim().indexOf(phrase)!==0; });
             if(lines.length) mDel.notes[dyDel]=lines.join('\n'); else mDel.notes[dyDel]='';
             saveMonth(mkDel);
           }
+          if(ui.admMonth===mkDel) renderAdminDays(mkDel);
         }
         saveRecord('global'); draw(); return;
       }
@@ -1681,11 +1696,12 @@ function openBonusSheet(){
           if(mDay.notes && mDay.notes[d]){
             dayLogs.forEach(function(lg){
               var phrase=lg.doc+'과 야진휴무';
-              var lines=String(mDay.notes[d]).split('\n').filter(function(ln){ return ln.trim()!==phrase; });
+              var lines=String(mDay.notes[d]).split('\n').filter(function(ln){ return ln.trim().indexOf(phrase)!==0; });
               mDay.notes[d]=lines.join('\n');
             });
             saveMonth(bKey);
           }
+          if(ui.admMonth===bKey) renderAdminDays(bKey);
           pickedDay=null;
           saveRecord('global'); draw();
           toast((+bKey.slice(5,7))+'/'+d+' 보너스 야진휴무 취소했어요');
@@ -1698,12 +1714,13 @@ function openBonusSheet(){
       if(e.target.id==='btnBonusConfirm' && pickedDoc && pickedDay){
         var doc=pickedDoc, dt2=dateKeyOf(bKey, pickedDay);
         var wd=WD_KO[weekdayOf(+bKey.slice(0,4), +bKey.slice(5,7), pickedDay)];
-        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt2, memo:(+bKey.slice(5,7))+'/'+pickedDay+'('+wd+') '+doc+'과'});
+        var qSnap=rec.bonusQueue.join('');
+        rec.bonusLogs.push({id:'b_'+Date.now(), doc:doc, date:dt2, queueSnap:qSnap, memo:(+bKey.slice(5,7))+'/'+pickedDay+'('+wd+') '+doc+'과'});
         rec.bonusQueue.splice(pickedQueueIdx, 1);
         if(!rec.bonusQueue.length) rec.bonusQueue=(rec.bonusBaseOrder||'18376').split('');
         var mTarget=ensureMonth(bKey);
         mTarget.notes=mTarget.notes||{};
-        var phraseNew=doc+'과 야진휴무';
+        var phraseNew=doc+'과 야진휴무 ['+qSnap+']';
         var curN=String(mTarget.notes[pickedDay]||'').trim();
         if(!curN) mTarget.notes[pickedDay]=phraseNew;
         else if(curN.split('\n').map(function(x){ return x.trim(); }).indexOf(phraseNew)<0) mTarget.notes[pickedDay]=curN+'\n'+phraseNew;

@@ -2144,6 +2144,7 @@ $('admDays').addEventListener('click', function(e){
       var v=$('noteInp').value.trim();
       if(v) m2.notes[d2]=v; else delete m2.notes[d2];
       saveMonth(key); closeSheet(); renderAdminDays(key);
+      if(/\d+과\s*연차/.test(v)) toast('연차 누적란에도 추가되었습니다');
     };
     $('noteClr').onclick=function(){
       m2.notes[d2]='';

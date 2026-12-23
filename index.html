@@ -2139,7 +2139,7 @@ $('admDays').addEventListener('click', function(e){
           var insC=(typeof bHit.pickedIdx==='number')?Math.min(bHit.pickedIdx, recC.bonusQueue.length):0;
           recC.bonusQueue.splice(insC, 0, bHit.doc);
         }
-        saveRecords();
+        saveRecord('global');
       }
     }
     saveMonth(key);

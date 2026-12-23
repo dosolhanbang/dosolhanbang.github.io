@@ -2122,10 +2122,25 @@ $('admDays').addEventListener('click', function(e){
     if(nxt) m.cells[day][doc]=nxt; else delete m.cells[day][doc];
     var infoD=monthInfo(key), wdD=weekdayOf(infoD.y, infoD.m, day), tplD=templateOfMonth(m);
     var baseV=((tplD.days && tplD.days[String(wdD)] && tplD.days[String(wdD)].cells) || {})[doc] || '';
-    if(nxt===baseV && m.notes && m.notes[day]){
-      var reClr=new RegExp('^'+doc+'과\\s*(연차|야진휴무|공휴일휴무|주간\\s*추가|야진\\s*추가|휴무|병동(\\+외래)?)$');
-      var kept=m.notes[day].split('\n').filter(function(ln){ return !reClr.test(ln.trim()); }).join('\n').trim();
-      if(kept) m.notes[day]=kept; else delete m.notes[day];
+    if(m.notes && Object.prototype.hasOwnProperty.call(m.notes, day) && m.notes[day]==='') delete m.notes[day];
+    if(nxt===baseV){
+      if(m.notes && m.notes[day]){
+        var reClr=new RegExp('^'+doc+'과\\s*(연차|야진휴무|공휴일휴무|주간\\s*추가|야진\\s*추가|휴무|병동(\\+외래)?)$');
+        var kept=m.notes[day].split('\n').filter(function(ln){ return !reClr.test(ln.trim()); }).join('\n').trim();
+        if(kept) m.notes[day]=kept; else delete m.notes[day];
+      }
+      var recC=ensureRecord(), dtKeyC=key+'-'+pad2(day);
+      var bHit=(recC.bonusLogs||[]).find(function(x){ return x.date===dtKeyC && x.doc===doc; });
+      if(bHit){
+        recC.bonusLogs=recC.bonusLogs.filter(function(x){ return !(x.date===dtKeyC && x.doc===doc); });
+        if(bHit.refilled && bHit.queueSnap){
+          recC.bonusQueue=bHit.queueSnap.split('');
+        } else {
+          var insC=(typeof bHit.pickedIdx==='number')?Math.min(bHit.pickedIdx, recC.bonusQueue.length):0;
+          recC.bonusQueue.splice(insC, 0, bHit.doc);
+        }
+        saveRecords();
+      }
     }
     saveMonth(key);
     td.className='xc edcell'+(nxt==='P'?' xp':nxt==='O'?' xo':nxt==='L'?' xl':nxt==='W'?' xw':nxt==='WO'?' xwo':'');

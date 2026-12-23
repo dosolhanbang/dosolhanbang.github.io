@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#0F8F86">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +12,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+<meta name="color-scheme" content="light only">
 <title>도솔한방병원 아산점 · 진료부 근무표</title>
 <style>
 :root{
@@ -408,6 +408,7 @@ main{padding:10px 10px 0}
 .rchip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #C8DDD9;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:800;color:var(--ink)}
 .rchip.lv{background:var(--l-bg);border-color:#E7C875;color:#6E4B00}
 .rchip.bn{background:#E8F4FF;border-color:#B0CCF0;color:#1D4A85}
+.rchip.add{background:#EDF7F5;border:1px dashed var(--teal);color:var(--teal-d);cursor:pointer}
 .rchip button{border:0;background:none;padding:0;font-size:13px;font-weight:900;color:#888;line-height:1}
 .rec-none{font-size:12px;color:#93A8A6}
 
@@ -1392,31 +1393,102 @@ function renderAdmin(){
 
 function openAnnualSheet(){
   var rec=ensureRecord(), docs=activeDocs();
-  var selDoc=(docs[0]&&docs[0].id)||'', selYM=ui.admMonth||'2027-01', selDay=1;
+  var pickingDoc=null, calYM=ui.admMonth||'2027-01';
+  function fmtChipDate(dtStr, baseY){
+    var p=dtStr.split('-');
+    if(p.length!==3) return dtStr;
+    var y=+p[0], m=+p[1], d=+p[2];
+    var wd=new Date(y, m-1, d).getDay();
+    return (baseY!==y?String(y).slice(2)+'.':'')+m+'/'+d+'('+DOW[wd]+')';
+  }
+  function getAutoDates(docId, sYM, eYM){
+    var res=[];
+    Object.keys(S.months).sort().forEach(function(mk){
+      if(mk < sYM || mk > eYM) return;
+      var mm=S.months[mk], info=monthInfo(mk);
+      for(var d=1; d<=info.days; d++){
+        var dayc=(mm && mm.cells && mm.cells[d]) || {};
+        if(dayc[docId]==='L') res.push(mk+'-'+String(d).padStart(2,'0'));
+      }
+    });
+    return res;
+  }
+  function parseLogDate(lg){
+    if(lg.date) return lg.date;
+    var m=String(lg.memo||'').match(/^(?:(\d{2})\.)?(\d{1,2})\/(\d{1,2})/);
+    if(!m) return '';
+    return (m[1]?'20'+m[1]:'2027')+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
+  }
   function draw(){
-    var html='<div class="rec-grid" style="max-height:50vh;overflow-y:auto">';
+    if(pickingDoc){
+      var dc=docs.find(function(x){ return x.id===pickingDoc; }) || {id:pickingDoc};
+      var quota=(rec.annualQuota[dc.id]!=null)?Number(rec.annualQuota[dc.id]):10;
+      var sYM=rec.annualStartYM[dc.id]||DEFAULT_ANNUAL_START_YM[dc.id]||'2027-01';
+      var eYM=addMonths(sYM, 11);
+      var autoDates=getAutoDates(dc.id, sYM, eYM);
+      var manL=rec.annualLogs.filter(function(x){ return x.doc===dc.id; });
+      var used=autoDates.length+manL.length, rem=quota-used;
+      var cInfo=monthInfo(calYM);
+      var autoSet={}; autoDates.forEach(function(dt){ autoSet[dt]=true; });
+      var manMap={}; manL.forEach(function(lg){ var dt=parseLogDate(lg); if(dt) manMap[dt]=lg.id; });
+
+      var cHtml='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">'+
+        '<button type="button" class="bq-edit" id="annBack">← 목록으로</button>'+
+        '<b style="font-size:14px;color:var(--teal-d)">'+esc(docLabel(dc.id))+' 연차 날짜 선택</b>'+
+        '<small style="font-size:12px;font-weight:800;color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일 ('+used+'/'+quota+')</small>'+
+      '</div>';
+      cHtml+='<div class="bcal-head"><button type="button" id="annPrev">◀</button><b>'+fmtMonth(calYM)+'</b><button type="button" id="annNext">▶</button></div>';
+      cHtml+='<div class="dowrow"><div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div></div>';
+      cHtml+='<div class="bcal-grid">';
+      var cWeeks=Math.ceil((cInfo.firstDow+cInfo.days)/7);
+      for(var i=0; i<cWeeks*7; i++){
+        var day=i-cInfo.firstDow+1, wd=i%7;
+        if(day<1||day>cInfo.days){ cHtml+='<div class="bcell empty"></div>'; continue; }
+        var dtStr=calYM+'-'+String(day).padStart(2,'0');
+        var hol=isHoliday(calYM, day), cls=(wd===0||hol)?' sun':(wd===6?' sat':'');
+        var isAuto=!!autoSet[dtStr], isMan=!!manMap[dtStr];
+        var style=(isMan||isAuto)?' style="background:var(--l-bg);border-color:#E7C875;color:#6E4B00"':'';
+        cHtml+='<button type="button" class="bcell'+cls+'" data-aday="'+day+'"'+style+'><span>'+day+'</span>'+
+          (isMan?'<span class="btag" style="background:#E7C875;color:#5A3C00">연차</span>':(isAuto?'<span class="btag" style="background:#D5EAE6;color:#1F5A54">근무표</span>':''))+
+        '</button>';
+      }
+      cHtml+='</div>';
+      cHtml+='<div class="hintline" style="margin-top:8px">달력에서 날짜를 누르면 바로 추가되고, 이미 추가된 날짜를 누르면 취소돼요.</div>';
+      openSheet('🏖️ 연차 날짜 선택 ('+esc(docLabel(dc.id))+')', cHtml);
+      var sbCal=$('sheetBody');
+      sbCal.onchange=null;
+      sbCal.onclick=function(e){
+        if(e.target.id==='annBack'){ pickingDoc=null; draw(); return; }
+        if(e.target.id==='annPrev'){ calYM=addMonths(calYM,-1); draw(); return; }
+        if(e.target.id==='annNext'){ calYM=addMonths(calYM,1); draw(); return; }
+        var cell=e.target.closest('button[data-aday]');
+        if(cell){
+          var dy=+cell.dataset.aday;
+          var dt=calYM+'-'+String(dy).padStart(2,'0');
+          if(manMap[dt]){
+            rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==manMap[dt]; });
+            saveRecord('global'); draw();
+            toast((+calYM.slice(5,7))+'/'+dy+' 연차를 취소했어요');
+          } else {
+            var memo=(calYM.slice(0,4)==='2027'?'':calYM.slice(2,4)+'.')+(+calYM.slice(5,7))+'/'+dy;
+            rec.annualLogs.push({id:'l_'+Date.now(), doc:pickingDoc, date:dt, memo:memo});
+            saveRecord('global'); draw();
+            toast((+calYM.slice(5,7))+'/'+dy+' 연차를 추가했어요');
+          }
+        }
+      };
+      return;
+    }
+
+    var html='<div class="rec-grid" style="max-height:62vh;overflow-y:auto">';
     docs.forEach(function(dc){
       var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : 10;
       var sYM = rec.annualStartYM[dc.id] || DEFAULT_ANNUAL_START_YM[dc.id] || '2027-01';
       var eYM = addMonths(sYM, 11);
       var sY = +sYM.slice(0,4), sM = +sYM.slice(5,7);
-      var autoDates=[];
-      Object.keys(S.months).sort().forEach(function(mk){
-        if(mk < sYM || mk > eYM) return;
-        var mm=S.months[mk], mo=+mk.slice(5,7), yr=mk.slice(2,4), info=monthInfo(mk);
-        for(var d=1; d<=info.days; d++){
-          var dayc=(mm && mm.cells && mm.cells[d]) || {};
-          if(dayc[dc.id]==='L') autoDates.push((sY!==+mk.slice(0,4)?yr+'.':'')+mo+'/'+d);
-        }
-      });
+      var autoDates = getAutoDates(dc.id, sYM, eYM);
       var manL = rec.annualLogs.filter(function(x){ return x.doc===dc.id; }).slice().sort(function(a,b){
-        function pDate(lg){
-          if(lg.date) return lg.date;
-          var m=String(lg.memo||'').match(/^(?:(\d{2})\.)?(\d{1,2})\/(\d{1,2})/);
-          if(!m) return '9999-99-99';
-          return (m[1]?'20'+m[1]:'2027')+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
-        }
-        return pDate(a).localeCompare(pDate(b));
+        return (parseLogDate(a)||'9999-99-99').localeCompare(parseLogDate(b)||'9999-99-99');
       });
       var used = autoDates.length + manL.length;
       var rem = quota - used;
@@ -1431,9 +1503,13 @@ function openAnnualSheet(){
         '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px;margin-left:3px" data-areset="'+esc(dc.id)+'">🔄 리셋</button></small></div>'+
         '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">적용 기간: '+sYM.replace('-','.')+' ~ '+eYM.replace('-','.')+'</div>'+
         '<div class="rec-chips">'+
-          autoDates.map(function(dt){ return '<span class="rchip lv">'+esc(dt)+'</span>'; }).join('')+
-          manL.map(function(lg){ return '<span class="rchip lv">'+esc(lg.memo)+'<button type="button" data-ldel="'+esc(lg.id)+'">×</button></span>'; }).join('')+
-          ((!autoDates.length && !manL.length)?'<span class="rec-none">사용 내역 없음</span>':'')+
+          autoDates.map(function(dt){ return '<span class="rchip lv">'+esc(fmtChipDate(dt, sY))+'</span>'; }).join('')+
+          manL.map(function(lg){
+            var pd=parseLogDate(lg);
+            var lbl=pd ? fmtChipDate(pd, sY) : lg.memo;
+            return '<span class="rchip lv">'+esc(lbl)+'<button type="button" data-ldel="'+esc(lg.id)+'">×</button></span>';
+          }).join('')+
+          '<button type="button" class="rchip add" data-aadd="'+esc(dc.id)+'">＋ 추가</button>'+
         '</div></div>';
     });
     if(rec.annualArchive.length){
@@ -1447,33 +1523,9 @@ function openAnnualSheet(){
         '</div></details>';
     }
     html+='</div>';
-    var ymOpts='';
-    for(var yy=2027; yy<=2028; yy++){
-      for(var mm=1; mm<=12; mm++){
-        var mk2=yy+'-'+String(mm).padStart(2,'0');
-        ymOpts+='<option value="'+mk2+'"'+(mk2===selYM?' selected':'')+'>'+String(yy).slice(2)+'.'+mm+'월</option>';
-      }
-    }
-    var maxD=monthInfo(selYM).days, dOpts='';
-    if(selDay>maxD) selDay=maxD;
-    for(var dd=1; dd<=maxD; dd++) dOpts+='<option value="'+dd+'"'+(dd===selDay?' selected':'')+'>'+dd+'일</option>';
-    html+='<div class="badd"><select id="annDoc">'+docs.map(function(dc){ return '<option value="'+esc(dc.id)+'"'+(dc.id===selDoc?' selected':'')+'>'+esc(docLabel(dc.id))+'</option>'; }).join('')+'</select>'+
-      '<select id="annMon">'+ymOpts+'</select>'+
-      '<select id="annDay">'+dOpts+'</select>'+
-      '<button type="button" id="annAdd">추가</button></div>';
     openSheet('🏖️ 연차 누적 (시작월~1년 · 10일)', html);
     var sb=$('sheetBody');
     sb.onchange=function(e){
-      if(e.target.id==='annDoc'){ selDoc=e.target.value; return; }
-      if(e.target.id==='annDay'){ selDay=+e.target.value||1; return; }
-      if(e.target.id==='annMon'){
-        selYM=e.target.value;
-        var nd=monthInfo(selYM).days, curD=+$('annDay').value||1, opts='';
-        selDay=Math.min(curD,nd);
-        for(var d0=1; d0<=nd; d0++) opts+='<option value="'+d0+'"'+(d0===selDay?' selected':'')+'>'+d0+'일</option>';
-        $('annDay').innerHTML=opts;
-        return;
-      }
       var sy=e.target.closest('select[data-sy]'), sm=e.target.closest('select[data-sm]');
       if(sy || sm){
         var doc=(sy||sm).dataset.sy || (sy||sm).dataset.sm;
@@ -1486,6 +1538,12 @@ function openAnnualSheet(){
       }
     };
     sb.onclick=function(e){
+      var addBtn=e.target.closest('button[data-aadd]');
+      if(addBtn){
+        pickingDoc=addBtn.dataset.aadd;
+        calYM=ui.admMonth || rec.annualStartYM[pickingDoc] || '2027-01';
+        draw(); return;
+      }
       var ld=e.target.closest('button[data-ldel]');
       if(ld){
         rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==ld.dataset.ldel; });
@@ -1512,14 +1570,6 @@ function openAnnualSheet(){
         saveRecord('global'); draw();
         toast(docLabel(doc2)+' 연차를 새 주기로 리셋했어요 (이전 기록 보관됨)');
         return;
-      }
-      if(e.target.id==='annAdd'){
-        selDoc=$('annDoc').value; selYM=$('annMon').value; selDay=+$('annDay').value||1;
-        var dtStr=selYM+'-'+String(selDay).padStart(2,'0');
-        var memo=(selYM.slice(0,4)==='2027'?'':selYM.slice(2,4)+'.')+(+selYM.slice(5,7))+'/'+selDay;
-        rec.annualLogs.push({id:'l_'+Date.now(), doc:selDoc, date:dtStr, memo:memo});
-        saveRecord('global'); draw();
-        toast('연차 날짜를 추가했어요');
       }
     };
   }

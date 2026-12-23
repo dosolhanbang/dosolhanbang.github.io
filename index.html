@@ -647,7 +647,8 @@ main{padding:10px 10px 0}
           <input type="password" inputmode="numeric" maxlength="4" id="pinInput" placeholder="PIN 4자리">
           <button type="button" id="pinOpen">열기</button>
         </div>
-        <div class="pinhint">대표 원장님 PIN 4자리를 입력하세요 (기본 5764)</div>
+        <div class="pinhint">대표 원장님 PIN 4자리를 입력하세요</div>
+        <button type="button" id="pinResetBtn" style="margin-top:10px;border:0;background:none;color:var(--muted);font-size:12px;font-weight:800;text-decoration:underline;cursor:pointer">PIN 초기화</button>
       </div>
 
       <div id="adminPane" hidden>
@@ -1893,6 +1894,24 @@ function tryUnlock(){
 }
 $('pinOpen').onclick=tryUnlock;
 $('pinInput').addEventListener('keydown', function(e){ if(e.key==='Enter') tryUnlock(); });
+$('pinResetBtn').onclick=function(){
+  var html='<div class="hintline">초기화 비밀번호를 입력하면 PIN을 새로 설정하거나 초기화할 수 있어요.</div>'+
+    '<div class="rpin"><input id="pinResetCode" type="password" inputmode="numeric" maxlength="4" placeholder="초기화 비밀번호 4자리">'+
+    '<input id="pinResetNew" type="password" inputmode="numeric" maxlength="4" placeholder="새 PIN 4자리"></div>'+
+    '<div class="sheet-actions"><button type="button" class="btn2" id="pinResetCancel">닫기</button><button type="button" class="primary" id="pinResetGo">초기화</button></div>';
+  openSheet('🔑 PIN 초기화', html);
+  $('pinResetCancel').onclick=closeSheet;
+  $('pinResetGo').onclick=function(){
+    var code=$('pinResetCode').value.trim();
+    var np=$('pinResetNew').value.trim();
+    if(code!=='0000'){ toast('초기화 비밀번호가 맞지 않아요'); return; }
+    if(!/^\d{4}$/.test(np)){ toast('새 PIN 숫자 4자리를 입력해 주세요'); return; }
+    S.settings.pin=np;
+    saveSettings();
+    closeSheet();
+    toast('새 PIN으로 초기화했어요');
+  };
+};
 
 $('admPrev').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,-1); try{ sessionStorage.setItem(SS_ADM_MON, ui.admMonth); }catch(e){} renderAdmin(); };
 $('admNext').onclick=function(){ ui.admMonth=addMonths(ui.admMonth,1); try{ sessionStorage.setItem(SS_ADM_MON, ui.admMonth); }catch(e){} renderAdmin(); };

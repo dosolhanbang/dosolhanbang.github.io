@@ -51,6 +51,10 @@ input,select{font-family:inherit;font-size:15px;color:var(--ink)}
   border:1px solid rgba(255,255,255,.45);background:#DBFBE9;color:#0B6E4E;
   border-radius:999px;font-size:11.5px;font-weight:800;padding:6px 10px;white-space:nowrap;
 }
+.sbadge.sync-live{background:#DBFBE9;color:#0B6E4E}
+.sbadge.sync-ok{background:#fff;color:#0B6E4E}
+.sbadge.sync-wait{background:#E9F2F1;color:#4E6A68}
+.sbadge.sync-off{background:#FFE7C2;color:#8A4B00}
 
 .install-btn{
   border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.16);color:#fff;
@@ -581,7 +585,7 @@ main{padding:10px 10px 0}
     </div>
     <div class="top-r">
       <button type="button" class="install-btn" id="btnInstall">📲 앱 설치</button>
-      <span class="sbadge" id="syncBadge">🟢 자동 저장</span>
+      <span class="sbadge sync-wait" id="syncBadge">☁️ 연결 중…</span>
     </div>
   </header>
 
@@ -850,26 +854,17 @@ function loadAllFromStorage(){
   try{
     var rawSet = localStorage.getItem(K_SET);
     if(rawSet){
-      var ps = JSON.parse(rawSet);
-      S.settings.pin = (typeof ps.pin==='string' && ps.pin) ? ps.pin : '5764';
-      S.settings.pPerDay = Number(ps.pPerDay) || 3;
-      S.settings.roster = (Array.isArray(ps.roster) && ps.roster.length) ? ps.roster : clone(SEED_ROSTER);
-      if(!ps._roster2Init && !S.settings.roster.some(function(r){ return r.id==='2'; })){
-        S.settings.roster.splice(1, 0, {id:'2', name:'2과', dept:'', active:true});
-        S.settings._roster2Init = true;
-      }
-      S.settings.templates = (Array.isArray(ps.templates) && ps.templates.length) ? ps.templates : clone(SEED_TEMPLATES);
-      S.settings.activeTemplateId = ps.activeTemplateId || S.settings.templates[0].id;
+      S.settings = normalizeSettings(JSON.parse(rawSet));
     }
     for(var i=0; i<localStorage.length; i++){
       var k = localStorage.key(i);
       if(!k) continue;
       if(k.indexOf(K_MON)===0){
         var mk = k.slice(K_MON.length);
-        try{ S.months[mk] = JSON.parse(localStorage.getItem(k)); }catch(e){}
+        try{ var lm = normalizeMonth(JSON.parse(localStorage.getItem(k))); if(lm) S.months[mk] = lm; }catch(e){}
       }else if(k.indexOf(K_REC)===0){
         var ry = k.slice(K_REC.length);
-        try{ S.records[ry] = JSON.parse(localStorage.getItem(k)); }catch(e){}
+        try{ var lr = normalizeRecord(JSON.parse(localStorage.getItem(k))); if(lr) S.records[ry] = lr; }catch(e){}
       }else if(k.indexOf(K_REQ)===0){
         var rest = k.slice(K_REQ.length); // YYYY-MM_doc_YYYY-MM-DD
         var idx = rest.indexOf('_');
@@ -893,12 +888,25 @@ function loadAllFromStorage(){
 
 function saveSettings(){
   try{ localStorage.setItem(K_SET, JSON.stringify(S.settings)); }catch(e){}
+  fbWrite('/settings', S.settings);
 }
 function saveMonth(key){
-  try{ localStorage.setItem(K_MON + key, JSON.stringify(S.months[key])); }catch(e){}
+  if(S.months[key]){
+    try{ localStorage.setItem(K_MON + key, JSON.stringify(S.months[key])); }catch(e){}
+    fbWrite('/months/' + key, S.months[key]);
+  }else{
+    try{ localStorage.removeItem(K_MON + key); }catch(e){}
+    fbRemove('/months/' + key);
+  }
 }
 function saveRecord(year){
-  try{ localStorage.setItem(K_REC + year, JSON.stringify(S.records[year])); }catch(e){}
+  if(S.records[year]){
+    try{ localStorage.setItem(K_REC + year, JSON.stringify(S.records[year])); }catch(e){}
+    fbWrite('/records/' + year, S.records[year]);
+  }else{
+    try{ localStorage.removeItem(K_REC + year); }catch(e){}
+    fbRemove('/records/' + year);
+  }
 }
 var DEFAULT_RULES_MEMO =
   '1. 요일별 기본 근무\n' +
@@ -941,10 +949,351 @@ function ensureRecord(){
 }
 function saveReq(monthKey, id, rec){
   try{ localStorage.setItem(K_REQ + monthKey + '_' + id, JSON.stringify(rec)); }catch(e){}
+  fbWrite('/requests/' + monthKey + '_' + id, rec);
 }
 function deleteReqKey(monthKey, id){
   try{ localStorage.removeItem(K_REQ + monthKey + '_' + id); }catch(e){}
+  fbRemove('/requests/' + monthKey + '_' + id);
 }
+
+/* ---------- Firebase 실시간 동기화 (REST + SSE) ---------- */
+var FB_BASE = 'https://dosol-schedule-default-rtdb.firebaseio.com/dosol_schedule';
+
+function normalizeSettings(ps){
+  var out = clone(SEED_SETTINGS);
+  if(ps && typeof ps === 'object'){
+    out.pin = (typeof ps.pin === 'string' && ps.pin) ? ps.pin : '5764';
+    out.pPerDay = Number(ps.pPerDay) || 3;
+    out.roster = (Array.isArray(ps.roster) && ps.roster.length) ? ps.roster : clone(SEED_ROSTER);
+    out.templates = (Array.isArray(ps.templates) && ps.templates.length) ? ps.templates : clone(SEED_TEMPLATES);
+    out.activeTemplateId = ps.activeTemplateId || out.templates[0].id;
+    if(ps._roster2Init) out._roster2Init = true;
+    if(!ps._roster2Init && !out.roster.some(function(r){ return r.id === '2'; })){
+      out.roster.splice(1, 0, {id:'2', name:'2과', dept:'', active:true});
+      out._roster2Init = true;
+    }
+  }
+  return out;
+}
+function normalizeMonth(m){
+  if(!m || typeof m !== 'object') return null;
+  m.cells = (m.cells && typeof m.cells === 'object' && !Array.isArray(m.cells)) ? m.cells : {};
+  m.dang = (m.dang && typeof m.dang === 'object' && !Array.isArray(m.dang)) ? m.dang : {};
+  m.notes = (m.notes && typeof m.notes === 'object' && !Array.isArray(m.notes)) ? m.notes : {};
+  m.locked = !!m.locked;
+  return m;
+}
+function normalizeRecord(r){
+  if(!r || typeof r !== 'object') return null;
+  r.annualQuota = (r.annualQuota && typeof r.annualQuota === 'object') ? r.annualQuota : {};
+  r.annualStartYM = (r.annualStartYM && typeof r.annualStartYM === 'object') ? r.annualStartYM : clone(DEFAULT_ANNUAL_START_YM);
+  if(r.annualStart && typeof r.annualStart === 'object'){
+    Object.keys(r.annualStart).forEach(function(k){
+      if(!r.annualStartYM[k]) r.annualStartYM[k] = '2027-' + String(r.annualStart[k]).padStart(2, '0');
+    });
+  }
+  r.annualLogs = Array.isArray(r.annualLogs) ? r.annualLogs : [];
+  r.annualArchive = Array.isArray(r.annualArchive) ? r.annualArchive : [];
+  r.bonusBaseOrder = r.bonusBaseOrder || '18376';
+  if(!Array.isArray(r.bonusQueue) || !r.bonusQueue.length) r.bonusQueue = r.bonusBaseOrder.split('');
+  r.bonusLogs = Array.isArray(r.bonusLogs) ? r.bonusLogs : [];
+  if(typeof r.rulesMemo !== 'string') r.rulesMemo = DEFAULT_RULES_MEMO;
+  return r;
+}
+
+function fbPathSegs(path){ return String(path || '').split('/').filter(function(s){ return s !== ''; }); }
+function fbPathValue(root, segs){
+  var cur = root;
+  for(var i = 0; i < segs.length; i++){
+    if(cur == null || typeof cur !== 'object') return undefined;
+    cur = cur[segs[i]];
+  }
+  return cur;
+}
+function fbTreeSet(root, segs, val){
+  var cur = root;
+  for(var i = 0; i < segs.length - 1; i++){
+    if(!cur[segs[i]] || typeof cur[segs[i]] !== 'object') cur[segs[i]] = {};
+    cur = cur[segs[i]];
+  }
+  var last = segs[segs.length - 1];
+  if(val === null || val === undefined) delete cur[last];
+  else cur[last] = clone(val);
+}
+function fbTreePatch(target, data){
+  if(!data || typeof data !== 'object') return;
+  Object.keys(data).forEach(function(k){
+    if(data[k] === null || data[k] === undefined) delete target[k];
+    else target[k] = clone(data[k]);
+  });
+}
+function stateToTree(){
+  var reqs = {};
+  Object.keys(S.requests || {}).forEach(function(mk){
+    var rq = S.requests[mk] || {};
+    Object.keys(rq).forEach(function(rid){ reqs[mk + '_' + rid] = rq[rid]; });
+  });
+  return {settings: clone(S.settings), months: clone(S.months), records: clone(S.records), requests: clone(reqs)};
+}
+function treeToState(tree){
+  var out = {settings: normalizeSettings(tree && tree.settings), months: {}, requests: {}, records: {}};
+  if(tree && tree.months && typeof tree.months === 'object'){
+    Object.keys(tree.months).forEach(function(k){
+      var mm = normalizeMonth(tree.months[k]);
+      if(mm) out.months[k] = mm;
+    });
+  }
+  if(tree && tree.records && typeof tree.records === 'object'){
+    Object.keys(tree.records).forEach(function(y){
+      var rr = normalizeRecord(tree.records[y]);
+      if(rr) out.records[y] = rr;
+    });
+  }
+  if(tree && tree.requests && typeof tree.requests === 'object'){
+    Object.keys(tree.requests).forEach(function(fid){
+      var rec = tree.requests[fid];
+      if(!rec || typeof rec !== 'object') return;
+      var idx = fid.indexOf('_');
+      if(idx <= 0) return;
+      var mk = fid.slice(0, idx), rid = fid.slice(idx + 1);
+      out.requests[mk] = out.requests[mk] || {};
+      out.requests[mk][rid] = rec;
+    });
+  }
+  if(!out.months['2027-01']) out.months['2027-01'] = clone(SEED_2027_01);
+  return out;
+}
+function deepEqual(a, b){
+  if(a === b) return true;
+  if(a === null || a === undefined || b === null || b === undefined) return (a == null) && (b == null);
+  if(typeof a !== 'object' || typeof b !== 'object') return false;
+  var aArr = Array.isArray(a), bArr = Array.isArray(b);
+  if(aArr !== bArr) return false;
+  if(aArr){
+    if(a.length !== b.length) return false;
+    for(var i = 0; i < a.length; i++){ if(!deepEqual(a[i], b[i])) return false; }
+    return true;
+  }
+  var ka = Object.keys(a).filter(function(k){ return a[k] !== undefined; });
+  var kb = Object.keys(b).filter(function(k){ return b[k] !== undefined; });
+  if(ka.length !== kb.length) return false;
+  for(var j = 0; j < ka.length; j++){
+    var k = ka[j];
+    if(!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if(!deepEqual(a[k], b[k])) return false;
+  }
+  return true;
+}
+function syncLocalStorageFromState(){
+  try{
+    localStorage.setItem(K_SET, JSON.stringify(S.settings));
+    var keep = {};
+    Object.keys(S.months).forEach(function(k){
+      var lk = K_MON + k;
+      localStorage.setItem(lk, JSON.stringify(S.months[k]));
+      keep[lk] = 1;
+    });
+    Object.keys(S.records).forEach(function(y){
+      var lk = K_REC + y;
+      localStorage.setItem(lk, JSON.stringify(S.records[y]));
+      keep[lk] = 1;
+    });
+    Object.keys(S.requests).forEach(function(mk){
+      Object.keys(S.requests[mk] || {}).forEach(function(rid){
+        var lk = K_REQ + mk + '_' + rid;
+        localStorage.setItem(lk, JSON.stringify(S.requests[mk][rid]));
+        keep[lk] = 1;
+      });
+    });
+    var stale = [];
+    for(var i = 0; i < localStorage.length; i++){
+      var key = localStorage.key(i);
+      if(!key) continue;
+      if((key.indexOf(K_MON) === 0 || key.indexOf(K_REC) === 0 || key.indexOf(K_REQ) === 0) && !keep[key]) stale.push(key);
+    }
+    stale.forEach(function(key){ try{ localStorage.removeItem(key); }catch(e){} });
+  }catch(e){}
+}
+function fbApplyTree(tree){
+  var next = treeToState(tree);
+  if(deepEqual(S, next)) return false;
+  S = next;
+  syncLocalStorageFromState();
+  try{ render(); }catch(e){}
+  return true;
+}
+
+/* ---------- 동기화 상태 표시 · 요청 큐 ---------- */
+var fbSending = false;
+var fbQueue = [];
+var fbRetryTimer = 0;
+var fbSse = null;
+var fbEsErrors = 0;
+var fbPollTimer = 0;
+var fbLive = false;
+var fbSavedTimer = 0;
+
+function fbUrl(path){
+  path = String(path || '');
+  if(path && path.charAt(0) !== '/') path = '/' + path;
+  return FB_BASE + path + '.json';
+}
+function fbEncodePath(path){
+  return String(path || '').split('/').map(function(seg){ return seg ? encodeURIComponent(seg) : ''; }).join('/');
+}
+function fbSetStatus(mode){
+  var b = $('syncBadge'); if(!b) return;
+  if(mode === 'live'){ b.textContent = '☁️ 실시간 동기화 중'; b.className = 'sbadge sync-live'; }
+  else if(mode === 'saved'){ b.textContent = '☁️ 동기화됨'; b.className = 'sbadge sync-ok'; }
+  else if(mode === 'off'){ b.textContent = '⚠️ 오프라인'; b.className = 'sbadge sync-off'; }
+  else { b.textContent = '☁️ 연결 중…'; b.className = 'sbadge sync-wait'; }
+}
+function fbMarkSaved(){
+  fbSetStatus('saved');
+  clearTimeout(fbSavedTimer);
+  fbSavedTimer = setTimeout(function(){ if(fbLive) fbSetStatus('live'); }, 1800);
+}
+function fbEnqueue(path, method, body){
+  for(var i = 0; i < fbQueue.length; i++){
+    if(fbQueue[i].path === path){ fbQueue[i] = {path:path, method:method, body:body}; fbPump(); return; }
+  }
+  fbQueue.push({path:path, method:method, body:body});
+  fbPump();
+}
+function fbWrite(path, val){ fbEnqueue(path, 'PUT', clone(val)); }
+function fbRemove(path){ fbEnqueue(path, 'DELETE', null); }
+function fbPump(){
+  if(fbSending || !fbQueue.length) return;
+  fbSending = true;
+  var item = fbQueue.shift();
+  var opts = {method: item.method, cache: 'no-store'};
+  if(item.method === 'PUT'){
+    opts.headers = {'Content-Type': 'application/json'};
+    opts.body = JSON.stringify(item.body);
+  }
+  fetch(FB_BASE + fbEncodePath(item.path) + '.json', opts).then(function(r){
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    fbSending = false;
+    fbMarkSaved();
+    fbPump();
+  }).catch(function(){
+    fbSending = false;
+    fbQueue.unshift(item);
+    fbSetStatus('off');
+    fbScheduleRetry();
+  });
+}
+function fbScheduleRetry(){
+  if(fbRetryTimer) return;
+  fbRetryTimer = setTimeout(function(){ fbRetryTimer = 0; fbPump(); }, 6000);
+}
+function fbFetch(method, path, body){
+  var opts = {method: method || 'GET', cache: 'no-store'};
+  if(body !== undefined){
+    opts.headers = {'Content-Type': 'application/json'};
+    opts.body = JSON.stringify(body);
+  }
+  return fetch(FB_BASE + fbEncodePath(path) + '.json', opts).then(function(r){
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  }).then(function(t){
+    if(!t) return null;
+    try{ return JSON.parse(t); }catch(e){ return null; }
+  });
+}
+function fbHandleStream(kind, ev){
+  var payload = null;
+  try{ payload = JSON.parse(ev.data); }catch(e){ return; }
+  if(!payload) return;
+  var path = payload.path || '/';
+  var data = (payload.data === undefined) ? null : payload.data;
+  var segs = fbPathSegs(path);
+  var tree = stateToTree();
+  if(kind === 'put'){
+    if(segs.length === 0){
+      tree = (data && typeof data === 'object') ? clone(data) : {};
+    }else{
+      fbTreeSet(tree, segs, data);
+    }
+  }else if(kind === 'patch'){
+    if(!data || typeof data !== 'object') return;
+    if(segs.length === 0){
+      fbTreePatch(tree, data);
+    }else{
+      var target = fbPathValue(tree, segs);
+      if(!target || typeof target !== 'object') return;
+      fbTreePatch(target, data);
+    }
+  }else{
+    return;
+  }
+  fbApplyTree(tree);
+  fbLive = true;
+  fbSetStatus('live');
+}
+function fbStartPolling(){
+  if(fbPollTimer) return;
+  var tick = function(){
+    fbFetch('GET', '').then(function(data){
+      if(data && typeof data === 'object'){
+        fbApplyTree(data);
+        fbSetStatus('saved');
+      }
+      fbPollTimer = setTimeout(tick, 12000);
+    }).catch(function(){
+      fbSetStatus('off');
+      fbPollTimer = setTimeout(tick, 12000);
+    });
+  };
+  fbPollTimer = setTimeout(tick, 200);
+}
+function fbStartStream(){
+  if(fbSse || fbPollTimer) return;
+  if(typeof EventSource !== 'function'){ fbStartPolling(); return; }
+  try{
+    fbSse = new EventSource(fbUrl(''));
+  }catch(e){ fbStartPolling(); return; }
+  fbSse.onopen = function(){
+    fbEsErrors = 0;
+    fbLive = true;
+    fbSetStatus('live');
+  };
+  fbSse.addEventListener('put', function(ev){ fbHandleStream('put', ev); });
+  fbSse.addEventListener('patch', function(ev){ fbHandleStream('patch', ev); });
+  fbSse.addEventListener('keep-alive', function(){});
+  fbSse.onerror = function(){
+    fbEsErrors++;
+    fbLive = false;
+    fbSetStatus('off');
+    if(fbEsErrors >= 3){
+      try{ fbSse.close(); }catch(e){}
+      fbSse = null;
+      fbStartPolling();
+    }
+  };
+}
+function fbInit(){
+  fbSetStatus('wait');
+  fbFetch('GET', '').then(function(data){
+    if(data === null || data === undefined){
+      try{ ensureRecord(); }catch(e){}
+      return fbFetch('PUT', '', stateToTree()).then(function(){
+        fbLive = true;
+        fbMarkSaved();
+        fbStartStream();
+      });
+    }
+    fbApplyTree(data);
+    fbStartStream();
+  }).catch(function(){
+    fbSetStatus('off');
+    fbStartStream();
+  });
+}
+window.addEventListener('online', function(){
+  if(fbRetryTimer){ clearTimeout(fbRetryTimer); fbRetryTimer = 0; }
+  fbPump();
+});
 
 var ui = {
   tab:'schedule',
@@ -2489,7 +2838,7 @@ $('btnResetMonth').onclick=function(){
       saveMonth('2027-01');
     }else{
       delete S.months[key];
-      try{ localStorage.removeItem(K_MON + key); }catch(e){}
+      saveMonth(key);
     }
     closeSheet(); renderAdmin();
     toast(fmtMonth(key)+' 내용을 초기화했어요');
@@ -2691,6 +3040,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:'){
 
 loadAllFromStorage();
 render();
+try{ fbInit(); }catch(e){ fbSetStatus('off'); }
 })();
 </script>
 </body>

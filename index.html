@@ -1864,14 +1864,14 @@ function renderAdmin(){
   var lb=$('admLockBar');
   lb.className='lockbar'+(locked?' locked':'');
   lb.innerHTML = locked
-    ? '<span class="lstat">✅ 진료부 최종 확인 완료 (근무표에 출력 가능 표시됨)</span><button type="button" class="lbtn" id="btnToggleLock">🔓 확인 해제</button>'
-    : '<span class="lstat">📝 편집 중 (근무표에 \'확인 중\' 표시됨)</span><button type="button" class="lbtn" id="btnToggleLock">✅ 진료부 최종 확인 완료</button>';
+    ? '<span class="lstat">🔒 진료부 최종 확인 완료 · 잠김 (출력 가능)</span><button type="button" class="lbtn" id="btnToggleLock">🔓 잠금 해제</button>'
+    : '<span class="lstat">🔓 편집 중 · 잠금 열림 (미확정)</span><button type="button" class="lbtn" id="btnToggleLock">🔒 최종 확인 · 잠금</button>';
   $('btnToggleLock').onclick=function(){
     var mm=ensureMonth(ui.admMonth);
     mm.locked = !mm.locked;
     saveMonth(ui.admMonth);
     renderAdmin(); renderMain();
-    toast(mm.locked ? '✅ 진료부 최종 확인 완료! 근무표에 출력 가능으로 표시됐어요' : '🔓 최종 확인을 해제했어요');
+    toast(mm.locked ? '🔒 진료부 최종 확인 · 잠금 완료! 출력 가능으로 표시됐어요' : '🔓 잠금이 해제됐어요');
   };
   renderAdminRequests(ui.admMonth);
   renderAdminDays(ui.admMonth);

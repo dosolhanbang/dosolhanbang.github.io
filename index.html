@@ -959,6 +959,25 @@ function deleteReqKey(monthKey, id){
 /* ---------- Firebase 실시간 동기화 (REST + SSE) ---------- */
 var FB_BASE = 'https://dosol-schedule-default-rtdb.firebaseio.com/dosol_schedule';
 
+function fbToMap(v){
+  if(Array.isArray(v)){
+    var out = {};
+    for(var i = 0; i < v.length; i++){
+      if(v[i] !== null && v[i] !== undefined) out[String(i)] = v[i];
+    }
+    return out;
+  }
+  return (v && typeof v === 'object') ? v : {};
+}
+function normalizeTemplate(t){
+  if(!t || typeof t !== 'object') return t;
+  t.days = fbToMap(t.days);
+  Object.keys(t.days).forEach(function(wd){
+    var d = t.days[wd];
+    if(d && typeof d === 'object') d.cells = fbToMap(d.cells);
+  });
+  return t;
+}
 function normalizeSettings(ps){
   var out = clone(SEED_SETTINGS);
   if(ps && typeof ps === 'object'){
@@ -973,21 +992,25 @@ function normalizeSettings(ps){
       out._roster2Init = true;
     }
   }
+  out.templates = out.templates.map(function(t){ return normalizeTemplate(t); });
   return out;
 }
 function normalizeMonth(m){
   if(!m || typeof m !== 'object') return null;
-  m.cells = (m.cells && typeof m.cells === 'object' && !Array.isArray(m.cells)) ? m.cells : {};
-  m.dang = (m.dang && typeof m.dang === 'object' && !Array.isArray(m.dang)) ? m.dang : {};
-  m.notes = (m.notes && typeof m.notes === 'object' && !Array.isArray(m.notes)) ? m.notes : {};
+  m.cells = fbToMap(m.cells);
+  Object.keys(m.cells).forEach(function(d){ m.cells[d] = fbToMap(m.cells[d]); });
+  m.dang = fbToMap(m.dang);
+  m.notes = fbToMap(m.notes);
   m.locked = !!m.locked;
   return m;
 }
 function normalizeRecord(r){
   if(!r || typeof r !== 'object') return null;
-  r.annualQuota = (r.annualQuota && typeof r.annualQuota === 'object') ? r.annualQuota : {};
-  r.annualStartYM = (r.annualStartYM && typeof r.annualStartYM === 'object') ? r.annualStartYM : clone(DEFAULT_ANNUAL_START_YM);
+  r.annualQuota = fbToMap(r.annualQuota);
+  r.annualStartYM = fbToMap(r.annualStartYM);
+  if(!Object.keys(r.annualStartYM).length) r.annualStartYM = clone(DEFAULT_ANNUAL_START_YM);
   if(r.annualStart && typeof r.annualStart === 'object'){
+    r.annualStart = fbToMap(r.annualStart);
     Object.keys(r.annualStart).forEach(function(k){
       if(!r.annualStartYM[k]) r.annualStartYM[k] = '2027-' + String(r.annualStart[k]).padStart(2, '0');
     });

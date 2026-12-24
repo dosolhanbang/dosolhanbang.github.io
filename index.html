@@ -848,7 +848,7 @@ var HOLIDAY_META = {
   '2027-02-06':{name:'설날 연휴', kind:'seollal'},
   '2027-02-07':{name:'설날', kind:'seollal'},
   '2027-02-08':{name:'설날 연휴', kind:'seollal'},
-  '2027-02-09':{name:'설날 대체공휴일', kind:'seollal'},
+  '2027-02-09':{name:'설날 대체공휴일', kind:'normal'},
   '2027-03-01':{name:'삼일절', kind:'normal'},
   '2027-05-05':{name:'어린이날', kind:'normal'},
   '2027-05-13':{name:'부처님오신날', kind:'normal'},
@@ -2343,7 +2343,7 @@ function openHolidaySheet(){
   function draw(){
     var order=(rec.holidayOrder||'1837').replace(/\s+/g,'').split('').filter(Boolean);
     var rows=computeHolidaySchedule(rec);
-    var html='<div class="hintline">근무표에는 자동 적용되지 않으며, 예상 순서 기록용으로만 저장돼요. 눌러서 언제든 수정할 수 있어요.</div>';
+    var html='<div class="hintline">근무표에는 자동 적용되지 않으며, 예상 순서 기록용으로만 저장돼요. (설·추석 연휴 3일 제외 · <b>그날 근무자 우선 근무</b>)</div>';
     html+='<div class="bq-box"><div class="bq-head"><span>공휴일 휴무 순서</span><button type="button" class="bq-edit" id="btnHolOrder">⚙️ 순서 설정</button></div>';
     html+='<div class="bq-row">'+order.map(function(d,i){
       return (i?'<span class="bq-arr">→</span>':'')+'<span class="bq-item">'+esc(d)+'과</span>';
@@ -2357,14 +2357,17 @@ function openHolidaySheet(){
     html+='<button type="button" class="primary" id="btnHolAdd" style="padding:8px 12px;border-radius:10px;font-size:13px;font-weight:900;border:0;min-height:38px">＋ 추가</button></div>';
 
     html+='<div class="hlist">';
+    var tplDays=(activeTemplate()&&activeTemplate().days)||{};
     rows.forEach(function(r){
       var y=+r.date.slice(0,4), m=+r.date.slice(5,7), d=+r.date.slice(8,10);
-      var wd=WD_KO[weekdayOf(y,m,d)];
+      var wdIdx=weekdayOf(y,m,d), wd=WD_KO[wdIdx];
+      var wdCells=(tplDays[String(wdIdx)]&&tplDays[String(wdIdx)].cells)||{};
+      var wdWorkers=Object.keys(wdCells).filter(function(k){ return !!wdCells[k]; }).sort();
       var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : (r.kindInfo.separate ? '별도 배정' : '전원 근무');
       var isEd = (editDate===r.date);
       html+='<div class="hrow'+(r.manual?' manual':'')+'" data-hdt="'+esc(r.date)+'">';
       html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':(r.kindInfo.separate?'별도':'예상'))+'</span></div>';
-      html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+'</div></div>';
+      html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+(wdWorkers.length?' · '+wd+' 근무: '+wdWorkers.join('·')+'과':'')+'</div></div>';
       html+='<div class="hrow-r"><span class="hdoc'+(r.docs.length?'':' allwork')+'">'+esc(docText)+'</span></div></div>';
       if(isEd){
         html+='<div class="bq-box" style="margin-top:-2px;margin-bottom:4px;padding:10px">';

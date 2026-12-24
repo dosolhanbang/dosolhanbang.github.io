@@ -2313,11 +2313,15 @@ function computeHolidaySchedule(rec){
   var dates=Object.keys(map).sort();
   var idx=0;
   return dates.map(function(dt){
+    var y=+dt.slice(0,4), m=+dt.slice(5,7), d=+dt.slice(8,10);
+    var wdIdx=weekdayOf(y,m,d);
     var base=map[dt]||{name:'공휴일', kind:'normal'};
     var ov=rec.holidayOverrides[dt];
     var kind=(ov && ov.kind) || base.kind || 'normal';
     var name=(ov && ov.name) || base.name || '공휴일';
     var info=holidayKindInfo(kind);
+    var satSkip=(wdIdx===6 && kind==='normal');
+    if(satSkip) info={label:'토요일 기본 3명 근무 · 순번 제외', short:'토요 3명', offCount:0, separate:true};
     var docs=[], manual=false;
     if(ov && Array.isArray(ov.docs)){
       docs=ov.docs.slice();
@@ -2333,7 +2337,7 @@ function computeHolidaySchedule(rec){
         idx=(idx+1)%order.length;
       }
     }
-    return {date:dt, name:name, kind:kind, kindInfo:info, docs:docs, manual:manual};
+    return {date:dt, name:name, kind:kind, kindInfo:info, docs:docs, manual:manual, satSkip:satSkip};
   });
 }
 
@@ -2363,10 +2367,10 @@ function openHolidaySheet(){
       var wdIdx=weekdayOf(y,m,d), wd=WD_KO[wdIdx];
       var wdCells=(tplDays[String(wdIdx)]&&tplDays[String(wdIdx)].cells)||{};
       var wdWorkers=Object.keys(wdCells).filter(function(k){ return !!wdCells[k]; }).sort();
-      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : (r.kindInfo.separate ? '별도 배정' : '전원 근무');
+      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : (r.satSkip ? '토요 3명 근무' : (r.kindInfo.separate ? '별도 배정' : '전원 근무'));
       var isEd = (editDate===r.date);
       html+='<div class="hrow'+(r.manual?' manual':'')+'" data-hdt="'+esc(r.date)+'">';
-      html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':(r.kindInfo.separate?'별도':'예상'))+'</span></div>';
+      html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':(r.satSkip?'토요':(r.kindInfo.separate?'별도':'예상')))+'</span></div>';
       html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+(wdWorkers.length?' · '+wd+' 근무: '+wdWorkers.join('·')+'과':'')+'</div></div>';
       html+='<div class="hrow-r"><span class="hdoc'+(r.docs.length?'':' allwork')+'">'+esc(docText)+'</span></div></div>';
       if(isEd){

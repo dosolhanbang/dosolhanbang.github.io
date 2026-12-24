@@ -2296,9 +2296,9 @@ function openBonusSheet(){
 }
 
 function holidayKindInfo(kind){
-  if(kind==='sub_mon') return {label:'월요 대체공휴일 · 4명 근무', short:'4명 근무', offCount:0};
-  if(kind==='seollal' || kind==='chuseok') return {label:'설/추석 연휴 · 2명 근무', short:'2명 근무', offCount:2};
-  return {label:'정상 공휴일 · 3명 근무', short:'3명 근무', offCount:1};
+  if(kind==='sub_mon') return {label:'월요 대체공휴일 · 4명 근무', short:'4명 근무', offCount:0, separate:false};
+  if(kind==='seollal' || kind==='chuseok') return {label:'설/추석 연휴 · 2명 근무 (순번 별도)', short:'2명 근무', offCount:0, separate:true};
+  return {label:'정상 공휴일 · 3명 근무', short:'3명 근무', offCount:1, separate:false};
 }
 function computeHolidaySchedule(rec){
   var order=(rec.holidayOrder||'1837').replace(/\s+/g,'').split('').filter(Boolean);
@@ -2322,12 +2322,12 @@ function computeHolidaySchedule(rec){
     if(ov && Array.isArray(ov.docs)){
       docs=ov.docs.slice();
       manual=true;
-      if(docs.length){
+      if(!info.separate && docs.length){
         var last=docs[docs.length-1];
         var pos=order.indexOf(last);
         if(pos>=0) idx=(pos+1)%order.length;
       }
-    } else {
+    } else if(!info.separate){
       for(var k=0;k<info.offCount;k++){
         docs.push(order[idx]);
         idx=(idx+1)%order.length;
@@ -2360,10 +2360,10 @@ function openHolidaySheet(){
     rows.forEach(function(r){
       var y=+r.date.slice(0,4), m=+r.date.slice(5,7), d=+r.date.slice(8,10);
       var wd=WD_KO[weekdayOf(y,m,d)];
-      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : '전원 근무';
+      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : (r.kindInfo.separate ? '별도 배정' : '전원 근무');
       var isEd = (editDate===r.date);
       html+='<div class="hrow'+(r.manual?' manual':'')+'" data-hdt="'+esc(r.date)+'">';
-      html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':'예상')+'</span></div>';
+      html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':(r.kindInfo.separate?'별도':'예상'))+'</span></div>';
       html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+'</div></div>';
       html+='<div class="hrow-r"><span class="hdoc'+(r.docs.length?'':' allwork')+'">'+esc(docText)+'</span></div></div>';
       if(isEd){

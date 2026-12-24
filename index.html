@@ -333,10 +333,30 @@ main{padding:10px 10px 0}
 .ppd-ctrl button{width:38px;height:38px;border:1.5px solid var(--line);background:#fff;border-radius:10px;font-size:18px;font-weight:900;color:var(--teal-d)}
 .ppd-ctrl b{font-size:18px;min-width:22px;text-align:center}
 .adm-grid-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.adm-grid-btns.adm-grid-3{grid-template-columns:repeat(3,1fr)}
+.adm-grid-btns.adm-grid-3 button{font-size:12.5px;padding:8px 4px;white-space:nowrap}
 .adm-grid-btns button{
   border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 8px;
   font-size:13.5px;font-weight:900;color:#274442;min-height:44px;
 }
+.hlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.hrow{
+  border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 11px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;
+}
+.hrow.manual{border-color:var(--teal);background:#F5FBFA}
+.hrow-l{min-width:0;flex:1}
+.hrow-dt{font-size:13px;font-weight:900;color:#1C3533;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.hrow-dt.sun{color:var(--sun)}
+.hrow-sub{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:2px}
+.hrow-r{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.hdoc{
+  display:inline-flex;align-items:center;gap:3px;padding:4px 9px;border-radius:999px;
+  font-size:12.5px;font-weight:900;background:#FFF0F0;color:#B3262B;border:1px solid #F2B5B7;
+}
+.hdoc.allwork{background:#EAF6F4;color:var(--teal-d);border-color:#B7E0DB}
+.htag{font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:999px;background:#EEF4F3;color:#4E6A68}
+.htag.ed{background:var(--teal);color:#fff}
 .adm-grid-btns button.accent{background:var(--teal);border-color:var(--teal);color:#fff}
 .adm-grid-btns button.warnbtn{border-color:#F1A19E;color:#B3262B;background:#FFF8F8}
 
@@ -675,8 +695,13 @@ main{padding:10px 10px 0}
           <div class="adm-grid-btns">
             <button type="button" id="btnTpl">📐 기본폼 설정</button>
             <button type="button" id="btnApplyTpl">📋 이 달 기본폼 적용</button>
+          </div>
+          <div class="adm-grid-btns adm-grid-3" style="margin-top:6px">
             <button type="button" id="btnAnnual">🏖️ 연차 누적</button>
             <button type="button" id="btnBonus">🌙 보너스 야진휴무</button>
+            <button type="button" id="btnHoliday">🔴 공휴일</button>
+          </div>
+          <div class="adm-grid-btns" style="margin-top:6px">
             <button type="button" id="btnRules">📜 도솔근무기본사항</button>
             <button type="button" id="btnCopySum">📋 요약 복사</button>
             <button type="button" id="btnRoster">👥 원장 관리</button>
@@ -817,6 +842,28 @@ var HOLIDAYS = {
   '2027-03-01':1,'2027-05-05':1,'2027-05-13':1,'2027-06-06':1,'2027-08-15':1,'2027-08-16':1,
   '2027-09-14':1,'2027-09-15':1,'2027-09-16':1,'2027-10-03':1,'2027-10-04':1,'2027-10-09':1,'2027-10-11':1,'2027-12-25':1
 };
+var HOLIDAY_META = {
+  '2026-12-25':{name:'크리스마스', kind:'normal'},
+  '2027-01-01':{name:'신정', kind:'normal'},
+  '2027-02-06':{name:'설날 연휴', kind:'seollal'},
+  '2027-02-07':{name:'설날', kind:'seollal'},
+  '2027-02-08':{name:'설날 연휴', kind:'seollal'},
+  '2027-02-09':{name:'설날 대체공휴일', kind:'seollal'},
+  '2027-03-01':{name:'삼일절', kind:'normal'},
+  '2027-05-05':{name:'어린이날', kind:'normal'},
+  '2027-05-13':{name:'부처님오신날', kind:'normal'},
+  '2027-06-06':{name:'현충일', kind:'normal'},
+  '2027-08-15':{name:'광복절', kind:'normal'},
+  '2027-08-16':{name:'광복절 대체공휴일', kind:'sub_mon'},
+  '2027-09-14':{name:'추석 연휴', kind:'chuseok'},
+  '2027-09-15':{name:'추석', kind:'chuseok'},
+  '2027-09-16':{name:'추석 연휴', kind:'chuseok'},
+  '2027-10-03':{name:'개천절', kind:'normal'},
+  '2027-10-04':{name:'개천절 대체공휴일', kind:'sub_mon'},
+  '2027-10-09':{name:'한글날', kind:'normal'},
+  '2027-10-11':{name:'한글날 대체공휴일', kind:'sub_mon'},
+  '2027-12-25':{name:'크리스마스', kind:'normal'}
+};
 function isHoliday(monthKey, day){ return !!HOLIDAYS[dateKeyOf(monthKey, day)]; }
 var REQ_TYPES = {
   wantP: {icon:'❤️', short:'야간 희망', cls:'wantP'},
@@ -944,6 +991,14 @@ function ensureRecord(){
   r.bonusBaseOrder = r.bonusBaseOrder || '18376';
   if(!Array.isArray(r.bonusQueue) || !r.bonusQueue.length) r.bonusQueue = r.bonusBaseOrder.split('');
   r.bonusLogs = r.bonusLogs || [];
+  r.holidayOrder = r.holidayOrder || '1837';
+  r.holidayOverrides = (r.holidayOverrides && typeof r.holidayOverrides === 'object') ? r.holidayOverrides : {};
+  r.holidayCustom = (r.holidayCustom && typeof r.holidayCustom === 'object') ? r.holidayCustom : {};
+  r.holidayRemoved = (r.holidayRemoved && typeof r.holidayRemoved === 'object') ? r.holidayRemoved : {};
+  if(!r._holInit){
+    if(!r.holidayOverrides['2026-12-25']) r.holidayOverrides['2026-12-25'] = {docs:['7'], kind:'normal'};
+    r._holInit = true;
+  }
   if(typeof r.rulesMemo !== 'string') r.rulesMemo = DEFAULT_RULES_MEMO;
   return r;
 }
@@ -1020,6 +1075,14 @@ function normalizeRecord(r){
   r.bonusBaseOrder = r.bonusBaseOrder || '18376';
   if(!Array.isArray(r.bonusQueue) || !r.bonusQueue.length) r.bonusQueue = r.bonusBaseOrder.split('');
   r.bonusLogs = Array.isArray(r.bonusLogs) ? r.bonusLogs : [];
+  r.holidayOrder = r.holidayOrder || '1837';
+  r.holidayOverrides = (r.holidayOverrides && typeof r.holidayOverrides === 'object') ? fbToMap(r.holidayOverrides) : {};
+  r.holidayCustom = (r.holidayCustom && typeof r.holidayCustom === 'object') ? fbToMap(r.holidayCustom) : {};
+  r.holidayRemoved = (r.holidayRemoved && typeof r.holidayRemoved === 'object') ? fbToMap(r.holidayRemoved) : {};
+  if(r._holInit === undefined){
+    if(!r.holidayOverrides['2026-12-25']) r.holidayOverrides['2026-12-25'] = {docs:['7'], kind:'normal'};
+    r._holInit = true;
+  }
   if(typeof r.rulesMemo !== 'string') r.rulesMemo = DEFAULT_RULES_MEMO;
   return r;
 }
@@ -2232,6 +2295,171 @@ function openBonusSheet(){
   draw();
 }
 
+function holidayKindInfo(kind){
+  if(kind==='sub_mon') return {label:'월요 대체공휴일 · 4명 근무', short:'4명 근무', offCount:0};
+  if(kind==='seollal' || kind==='chuseok') return {label:'설/추석 연휴 · 2명 근무', short:'2명 근무', offCount:2};
+  return {label:'정상 공휴일 · 3명 근무', short:'3명 근무', offCount:1};
+}
+function computeHolidaySchedule(rec){
+  var order=(rec.holidayOrder||'1837').replace(/\s+/g,'').split('').filter(Boolean);
+  if(!order.length) order=['1','8','3','7'];
+  var map={};
+  Object.keys(HOLIDAY_META).forEach(function(dt){
+    if(!rec.holidayRemoved[dt]) map[dt]=clone(HOLIDAY_META[dt]);
+  });
+  Object.keys(rec.holidayCustom||{}).forEach(function(dt){
+    if(!rec.holidayRemoved[dt]) map[dt]=clone(rec.holidayCustom[dt]);
+  });
+  var dates=Object.keys(map).sort();
+  var idx=0;
+  return dates.map(function(dt){
+    var base=map[dt]||{name:'공휴일', kind:'normal'};
+    var ov=rec.holidayOverrides[dt];
+    var kind=(ov && ov.kind) || base.kind || 'normal';
+    var name=(ov && ov.name) || base.name || '공휴일';
+    var info=holidayKindInfo(kind);
+    var docs=[], manual=false;
+    if(ov && Array.isArray(ov.docs)){
+      docs=ov.docs.slice();
+      manual=true;
+      if(docs.length){
+        var last=docs[docs.length-1];
+        var pos=order.indexOf(last);
+        if(pos>=0) idx=(pos+1)%order.length;
+      }
+    } else {
+      for(var k=0;k<info.offCount;k++){
+        docs.push(order[idx]);
+        idx=(idx+1)%order.length;
+      }
+    }
+    return {date:dt, name:name, kind:kind, kindInfo:info, docs:docs, manual:manual};
+  });
+}
+
+function openHolidaySheet(){
+  var rec=ensureRecord();
+  var editDate=null;
+  function draw(){
+    var order=(rec.holidayOrder||'1837').replace(/\s+/g,'').split('').filter(Boolean);
+    var rows=computeHolidaySchedule(rec);
+    var html='<div class="hintline">근무표에는 자동 적용되지 않으며, 예상 순서 기록용으로만 저장돼요. 눌러서 언제든 수정할 수 있어요.</div>';
+    html+='<div class="bq-box"><div class="bq-head"><span>공휴일 휴무 순서</span><button type="button" class="bq-edit" id="btnHolOrder">⚙️ 순서 설정</button></div>';
+    html+='<div class="bq-row">'+order.map(function(d,i){
+      return (i?'<span class="bq-arr">→</span>':'')+'<span class="bq-item">'+esc(d)+'과</span>';
+    }).join('')+'</div></div>';
+
+    html+='<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:8px 0">';
+    html+='<input type="date" id="holAddDt" class="reason" style="margin:0;flex:1 1 130px;padding:7px 9px;font-size:13px">';
+    html+='<input type="text" id="holAddNm" class="reason" maxlength="16" placeholder="공휴일 이름 (예: 임시공휴일)" style="margin:0;flex:1 1 130px;padding:7px 9px;font-size:13px">';
+    html+='<select id="holAddKind" class="eds" style="border:1.5px solid var(--line);border-radius:10px;padding:7px 6px;min-height:38px;font-size:12.5px;flex:0 0 auto">';
+    html+='<option value="normal">정상 (3명 근무)</option><option value="seollal">설/추석 (2명 근무)</option><option value="sub_mon">월요대체 (4명 근무)</option></select>';
+    html+='<button type="button" class="primary" id="btnHolAdd" style="padding:8px 12px;border-radius:10px;font-size:13px;font-weight:900;border:0;min-height:38px">＋ 추가</button></div>';
+
+    html+='<div class="hlist">';
+    rows.forEach(function(r){
+      var y=+r.date.slice(0,4), m=+r.date.slice(5,7), d=+r.date.slice(8,10);
+      var wd=WD_KO[weekdayOf(y,m,d)];
+      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : '전원 근무';
+      var isEd = (editDate===r.date);
+      html+='<div class="hrow'+(r.manual?' manual':'')+'" data-hdt="'+esc(r.date)+'">';
+      html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':'예상')+'</span></div>';
+      html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+'</div></div>';
+      html+='<div class="hrow-r"><span class="hdoc'+(r.docs.length?'':' allwork')+'">'+esc(docText)+'</span></div></div>';
+      if(isEd){
+        html+='<div class="bq-box" style="margin-top:-2px;margin-bottom:4px;padding:10px">';
+        html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">휴무 과 선택 (여러 명 가능 · 없으면 전원 근무)</div>';
+        html+='<div class="tpl-list" style="margin-bottom:8px">'+['1','8','3','7','2','6'].map(function(dc){
+          var on=r.docs.indexOf(dc)>=0;
+          return '<button type="button" class="tpl-chip'+(on?' on':'')+'" data-hed-doc="'+dc+'">'+dc+'과</button>';
+        }).join('')+'</div>';
+        html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">근무 인원 기준</div>';
+        html+='<div class="tpl-list" style="margin-bottom:8px">'+
+          '<button type="button" class="tpl-chip'+(r.kind==='normal'?' on':'')+'" data-hed-kind="normal">정상 (3명 근무)</button>'+
+          '<button type="button" class="tpl-chip'+(r.kind==='seollal'||r.kind==='chuseok'?' on':'')+'" data-hed-kind="seollal">설/추석 (2명 근무)</button>'+
+          '<button type="button" class="tpl-chip'+(r.kind==='sub_mon'?' on':'')+'" data-hed-kind="sub_mon">월요대체 (4명 근무)</button>'+
+        '</div>';
+        html+='<div class="sheet-actions" style="margin-top:4px">';
+        html+='<button type="button" class="btn2" id="btnHolAuto">↺ 예상대로 복원</button>';
+        html+='<button type="button" class="btn2" id="btnHolDel" style="color:#B3262B;border-color:#F1A19E">🗑️ 삭제</button>';
+        html+='</div></div>';
+      }
+    });
+    html+='</div>';
+
+    openSheet('🔴 공휴일 휴무 순서', html);
+    var sb=$('sheetBody');
+    sb.onclick=function(e){
+      if(e.target.id==='btnHolOrder'){
+        openSheet('🔴 공휴일 순서 설정',
+          '<div class="hintline">공휴일 휴무 순서를 입력해 주세요. 당분간 2과가 없으면 1837, 나중에 2과가 오면 18372로 바꾸면 돼요.</div>'+
+          '<label style="font-size:13px;font-weight:800;display:block;margin-bottom:4px">휴무 순서</label>'+
+          '<input class="reason" id="hqOrd" type="text" maxlength="20" value="'+esc(rec.holidayOrder||'1837')+'" style="margin-top:0">'+
+          '<div class="sheet-actions"><button type="button" class="btn2" id="hqCancel">뒤로</button><button type="button" class="primary" id="hqSave">저장</button></div>');
+        $('hqCancel').onclick=draw;
+        $('hqSave').onclick=function(){
+          var v=$('hqOrd').value.replace(/\s+/g,'').trim()||'1837';
+          rec.holidayOrder=v;
+          saveRecord('global'); draw();
+          toast('공휴일 순서를 저장했어요');
+        };
+        return;
+      }
+      if(e.target.id==='btnHolAdd'){
+        var dt=$('holAddDt').value;
+        if(!dt){ toast('날짜를 선택해 주세요'); return; }
+        var nm=$('holAddNm').value.trim() || '공휴일';
+        var kd=$('holAddKind').value || 'normal';
+        delete rec.holidayRemoved[dt];
+        rec.holidayCustom[dt]={name:nm, kind:kd};
+        saveRecord('global'); editDate=dt; draw();
+        toast('공휴일을 추가했어요');
+        return;
+      }
+      var rowEl=e.target.closest('.hrow[data-hdt]');
+      if(rowEl){
+        var dtClick=rowEl.dataset.hdt;
+        editDate=(editDate===dtClick)?null:dtClick;
+        draw(); return;
+      }
+      var docBtn=e.target.closest('button[data-hed-doc]');
+      if(docBtn && editDate){
+        var curRow=rows.find(function(x){ return x.date===editDate; });
+        var curDocs=(curRow?curRow.docs.slice():[]);
+        var dc=docBtn.dataset.hedDoc, ix=curDocs.indexOf(dc);
+        if(ix>=0) curDocs.splice(ix,1); else curDocs.push(dc);
+        rec.holidayOverrides[editDate]=rec.holidayOverrides[editDate]||{kind:curRow?curRow.kind:'normal'};
+        rec.holidayOverrides[editDate].docs=curDocs;
+        saveRecord('global'); draw(); return;
+      }
+      var kindBtn=e.target.closest('button[data-hed-kind]');
+      if(kindBtn && editDate){
+        var newKind=kindBtn.dataset.hedKind;
+        rec.holidayOverrides[editDate]=rec.holidayOverrides[editDate]||{};
+        rec.holidayOverrides[editDate].kind=newKind;
+        delete rec.holidayOverrides[editDate].docs;
+        saveRecord('global'); draw(); return;
+      }
+      if(e.target.id==='btnHolAuto' && editDate){
+        delete rec.holidayOverrides[editDate];
+        saveRecord('global'); draw();
+        toast('예상 순서대로 복원했어요');
+        return;
+      }
+      if(e.target.id==='btnHolDel' && editDate){
+        rec.holidayRemoved[editDate]=1;
+        delete rec.holidayOverrides[editDate];
+        delete rec.holidayCustom[editDate];
+        editDate=null;
+        saveRecord('global'); draw();
+        toast('공휴일 목록에서 뺐어요');
+        return;
+      }
+    };
+  }
+  draw();
+}
+
 function renderAdminRequests(key){
   var reqs=requestsOfMonth(key), el=$('admReqBox');
   if(!reqs.length){
@@ -2649,6 +2877,7 @@ $('admDays').addEventListener('change', function(e){
 /* 연차 누적 / 보너스 야진휴무 / 도솔근무기본사항 시트 열기 */
 $('btnAnnual').onclick=function(){ openAnnualSheet(); };
 $('btnBonus').onclick=function(){ ui.bonusMonth=ui.admMonth; openBonusSheet(); };
+$('btnHoliday').onclick=function(){ openHolidaySheet(); };
 $('btnRules').onclick=function(){
   var rec=ensureRecord();
   openSheet('📜 도솔근무기본사항',

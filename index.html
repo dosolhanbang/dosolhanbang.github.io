@@ -1877,8 +1877,16 @@ function renderAdmin(){
   renderAdminDays(ui.admMonth);
 }
 
+var WARD_DOC_ID = 'ward';
+var WARD_DOC_LABEL = '병동관리원장님';
+function annualDocLabel(id){ return id===WARD_DOC_ID ? WARD_DOC_LABEL : docLabel(id); }
+function annualDefaultQuota(id){ return id===WARD_DOC_ID ? 7 : 10; }
+function annualDocsList(){
+  return activeDocs().concat([{id:WARD_DOC_ID, name:WARD_DOC_LABEL, recordOnly:true}]);
+}
+
 function openAnnualSheet(){
-  var rec=ensureRecord(), docs=activeDocs();
+  var rec=ensureRecord(), docs=annualDocsList();
   var pickingDoc=null, calYM=ui.admMonth||'2027-01', editingArId=null, arDetailsOpen=false;
   function fmtChipDate(dtStr, baseY){
     var p=dtStr.split('-');
@@ -1888,6 +1896,7 @@ function openAnnualSheet(){
     return (baseY!==y?String(y).slice(2)+'.':'')+m+'/'+d+'('+'일월화수목금토'[wd]+')';
   }
   function getAutoDates(docId, sYM, eYM){
+    if(docId===WARD_DOC_ID) return [];
     var res=[], seen={};
     var pat=new RegExp('(?:^|[^0-9])'+docId+'과\\s*연차');
     Object.keys(S.months).sort().forEach(function(mk){
@@ -1913,7 +1922,7 @@ function openAnnualSheet(){
   function draw(){
     if(pickingDoc){
       var dc=docs.find(function(x){ return x.id===pickingDoc; }) || {id:pickingDoc};
-      var quota=(rec.annualQuota[dc.id]!=null)?Number(rec.annualQuota[dc.id]):10;
+      var quota=(rec.annualQuota[dc.id]!=null)?Number(rec.annualQuota[dc.id]):annualDefaultQuota(dc.id);
       var sYM=rec.annualStartYM[dc.id]||DEFAULT_ANNUAL_START_YM[dc.id]||'2027-01';
       var eYM=addMonths(sYM, 11);
       var autoDates=getAutoDates(dc.id, sYM, eYM);
@@ -1925,7 +1934,7 @@ function openAnnualSheet(){
 
       var cHtml='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">'+
         '<button type="button" class="bq-edit" id="annBack">← 목록으로</button>'+
-        '<b style="font-size:14px;color:var(--teal-d)">'+esc(docLabel(dc.id))+' 연차 날짜 선택</b>'+
+        '<b style="font-size:14px;color:var(--teal-d)">'+esc(annualDocLabel(dc.id))+' 연차 날짜 선택</b>'+
         '<small style="font-size:12px;font-weight:800;color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일 ('+used+'/'+quota+')</small>'+
       '</div>';
       cHtml+='<div class="bcal-head"><button type="button" id="annPrev">◀</button><b>'+fmtMonth(calYM)+'</b><button type="button" id="annNext">▶</button></div>';
@@ -1944,8 +1953,8 @@ function openAnnualSheet(){
         '</button>';
       }
       cHtml+='</div>';
-      cHtml+='<div class="hintline" style="margin-top:8px">달력에서 날짜를 누르면 바로 추가되고, 이미 추가된 날짜를 누르면 취소돼요.</div>';
-      openSheet('🏖️ 연차 날짜 선택 ('+esc(docLabel(dc.id))+')', cHtml);
+      cHtml+='<div class="hintline" style="margin-top:8px">'+(dc.id===WARD_DOC_ID?'기록용 연차예요. 근무표에는 반영되지 않아요. ':'')+'달력에서 날짜를 누르면 바로 추가되고, 이미 추가된 날짜를 누르면 취소돼요.</div>';
+      openSheet('🏖️ 연차 날짜 선택 ('+esc(annualDocLabel(dc.id))+')', cHtml);
       var sbCal=$('sheetBody');
       sbCal.onchange=null;
       sbCal.onclick=function(e){
@@ -1975,7 +1984,7 @@ function openAnnualSheet(){
 
     var html='<div class="rec-grid" style="max-height:62vh;overflow-y:auto">';
     docs.forEach(function(dc){
-      var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : 10;
+      var quota = (rec.annualQuota[dc.id]!=null) ? Number(rec.annualQuota[dc.id]) : annualDefaultQuota(dc.id);
       var sYM = rec.annualStartYM[dc.id] || DEFAULT_ANNUAL_START_YM[dc.id] || '2027-01';
       var eYM = addMonths(sYM, 11);
       var sY = +sYM.slice(0,4), sM = +sYM.slice(5,7);
@@ -2010,7 +2019,7 @@ function openAnnualSheet(){
       items.sort(function(a,b){ return a.sortKey.localeCompare(b.sortKey); });
       var used = items.length;
       var rem = quota - used;
-      var totalSlots=Math.max(quota, 10, items.length);
+      var totalSlots=Math.max(quota, items.length);
       var gridHtml='<div class="ann-grid">';
       for(var si=0; si<totalSlots; si++){
         if(si<items.length){
@@ -2023,12 +2032,13 @@ function openAnnualSheet(){
         }
       }
       gridHtml+='</div>';
-      html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(docLabel(dc.id))+
+      html+='<div class="rec-doc"><div class="rec-dh"><span>'+esc(annualDocLabel(dc.id))+
+        (dc.recordOnly?' <span style="font-size:10.5px;font-weight:800;color:var(--muted);background:#EEF3F2;padding:1px 5px;border-radius:6px;margin-left:3px;vertical-align:middle">기록용</span>':'')+
         '<select class="start-sel" data-sy="'+esc(dc.id)+'">'+yOpts+'</select>'+
         '<select class="start-sel" data-sm="'+esc(dc.id)+'">'+mOpts+'</select></span>'+
         '<small><b style="color:'+(rem<=2?'var(--p)':'var(--o)')+'">잔여 '+rem+'일</b> ('+used+'/'+quota+') '+
         '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px;margin-left:3px" data-areset="'+esc(dc.id)+'">🔄 리셋</button></small></div>'+
-        '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">적용 기간: '+sYM.replace('-','.')+' ~ '+eYM.replace('-','.')+'</div>'+
+        '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">적용 기간: '+sYM.replace('-','.')+' ~ '+eYM.replace('-','.')+(dc.recordOnly?' · 연 '+quota+'일 · 근무표 미반영':'')+'</div>'+
         gridHtml+'</div>';
     });
     if(rec.annualArchive.length){
@@ -2038,7 +2048,7 @@ function openAnnualSheet(){
         rec.annualArchive.slice().reverse().map(function(ar){
           if(editingArId===ar.id){
             return '<div style="font-size:12px;border-top:1px solid #E9F1EF;padding-top:6px;display:flex;flex-direction:column;gap:4px">'+
-              '<div><b>'+esc(docLabel(ar.doc))+'</b> 수정</div>'+
+              '<div><b>'+esc(annualDocLabel(ar.doc))+'</b> 수정</div>'+
               '<input id="arEdPeriod" class="reason" style="margin:0;padding:5px 8px;font-size:12px" value="'+esc(ar.period)+'" placeholder="적용 기간">'+
               '<input id="arEdDates" class="reason" style="margin:0;padding:5px 8px;font-size:12px" value="'+esc((ar.dates||[]).join(', '))+'" placeholder="날짜 (쉼표로 구분, 예: 1/8, 2/14)">'+
               '<div style="display:flex;gap:6px;justify-content:flex-end">'+
@@ -2048,7 +2058,7 @@ function openAnnualSheet(){
           }
           return '<div style="font-size:12px;border-top:1px solid #E9F1EF;padding-top:6px">'+
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">'+
-              '<span><b>'+esc(docLabel(ar.doc))+'</b> ('+esc(ar.period)+', '+ar.count+'일)</span>'+
+              '<span><b>'+esc(annualDocLabel(ar.doc))+'</b> ('+esc(ar.period)+', '+ar.count+'일)</span>'+
               '<span style="display:inline-flex;gap:4px;flex-shrink:0">'+
                 '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px" data-aredit="'+esc(ar.id)+'">수정</button>'+
                 '<button type="button" class="bq-edit" style="padding:1px 6px;font-size:11px;color:#C92A2A;border-color:#F3C6C6" data-ardel="'+esc(ar.id)+'">삭제</button>'+
@@ -2060,7 +2070,7 @@ function openAnnualSheet(){
         '</div></details>';
     }
     html+='</div>';
-    openSheet('🏖️ 연차 누적 (시작월~1년 · 10일)', html);
+    openSheet('🏖️ 연차 누적 (시작월~1년)', html);
     var sb=$('sheetBody');
     sb.onchange=function(e){
       var sy=e.target.closest('select[data-sy]'), sm=e.target.closest('select[data-sm]');
@@ -2071,7 +2081,7 @@ function openAnnualSheet(){
         var nm=sm ? +sm.value : +curYM.slice(5,7);
         rec.annualStartYM[doc]=ny+'-'+String(nm).padStart(2,'0');
         saveRecord('global'); draw();
-        toast(docLabel(doc)+' 시작을 '+ny+'년 '+nm+'월로 저장했어요');
+        toast(annualDocLabel(doc)+' 시작을 '+ny+'년 '+nm+'월로 저장했어요');
       }
     };
     sb.onclick=function(e){
@@ -2130,7 +2140,7 @@ function openAnnualSheet(){
         rec.annualLogs=rec.annualLogs.filter(function(x){ return x.doc!==doc2; });
         rec.annualStartYM[doc2]=addMonths(sYM2, 12);
         saveRecord('global'); draw();
-        toast(docLabel(doc2)+' 연차를 새 주기로 리셋했어요 (이전 기록 보관됨)');
+        toast(annualDocLabel(doc2)+' 연차를 새 주기로 리셋했어요 (이전 기록 보관됨)');
         return;
       }
     };
@@ -2338,14 +2348,31 @@ function computeHolidaySchedule(rec){
     var info=holidayKindInfo(kind);
     var wkndSkip=((wdIdx===0||wdIdx===6) && kind==='normal');
     if(wkndSkip) info={label:(wdIdx===6?'토요일 기본 3명 근무':'일요일 기본 2명 근무')+' · 순번 제외', short:(wdIdx===6?'토요 3명':'일요 2명'), offCount:0, separate:true};
-    var docs=[], manual=false;
-    if(ov && Array.isArray(ov.docs)){
-      docs=ov.docs.slice();
+    var docs=[], manual=false, noOff=false, nextMode='';
+    var prevNextDoc = order[idx];
+    if(ov && (ov.noOff || Array.isArray(ov.docs))){
       manual=true;
-      if(!info.separate && docs.length){
-        var last=docs[docs.length-1];
-        var pos=order.indexOf(last);
-        if(pos>=0) idx=(pos+1)%order.length;
+      if(ov.noOff || (Array.isArray(ov.docs) && ov.docs.length===0)){
+        docs=[];
+        noOff=true;
+        nextMode = ov.nextMode || 'keep';
+      } else {
+        docs=ov.docs.slice();
+        nextMode = ov.nextMode || 'after';
+      }
+      if(!info.separate){
+        if(nextMode==='keep'){
+          // keep idx unchanged so next holiday takes the originally scheduled doc
+        } else if(nextMode==='advance'){
+          idx=(idx+1)%order.length;
+        } else {
+          // 'after': continue from the selected doc's next position
+          if(docs.length){
+            var last=docs[docs.length-1];
+            var pos=order.indexOf(last);
+            if(pos>=0) idx=(pos+1)%order.length;
+          }
+        }
       }
     } else if(!info.separate){
       for(var k=0;k<info.offCount;k++){
@@ -2353,7 +2380,8 @@ function computeHolidaySchedule(rec){
         idx=(idx+1)%order.length;
       }
     }
-    return {date:dt, name:name, kind:kind, kindInfo:info, docs:docs, manual:manual, wkndSkip:wkndSkip, wkndLabel:(wdIdx===6?'토요 3명 근무':'일요 2명 근무'), wkndTag:(wdIdx===6?'토요':'일요')};
+    var afterNextDoc = order[idx];
+    return {date:dt, name:name, kind:kind, kindInfo:info, docs:docs, manual:manual, noOff:noOff, nextMode:nextMode, prevNextDoc:prevNextDoc, afterNextDoc:afterNextDoc, wkndSkip:wkndSkip, wkndLabel:(wdIdx===6?'토요 3명 근무':'일요 2명 근무'), wkndTag:(wdIdx===6?'토요':'일요')};
   });
 }
 
@@ -2383,11 +2411,17 @@ function openHolidaySheet(){
       var wdIdx=weekdayOf(y,m,d), wd=WD_KO[wdIdx];
       var wdCells=(tplDays[String(wdIdx)]&&tplDays[String(wdIdx)].cells)||{};
       var wdWorkers=Object.keys(wdCells).filter(function(k){ return !!wdCells[k]; }).sort();
-      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : (r.wkndSkip ? r.wkndLabel : (r.kindInfo.separate ? '별도 배정' : '전원 근무'));
+      var docText = r.docs.length ? r.docs.map(function(x){ return x+'과 휴무'; }).join(' · ') : (r.noOff ? '전원 근무 (휴무 없음)' : (r.wkndSkip ? r.wkndLabel : (r.kindInfo.separate ? '별도 배정' : '전원 근무')));
+      var nextModeTag = '';
+      if(r.manual && !r.kindInfo.separate){
+        if(r.nextMode==='keep') nextModeTag=' · 다음 순번 유지('+r.afterNextDoc+'과)';
+        else if(r.nextMode==='advance') nextModeTag=' · 다음 순번 넘어감('+r.afterNextDoc+'과)';
+        else if(r.nextMode==='after' && r.docs.length) nextModeTag=' · 다음 '+r.afterNextDoc+'과부터';
+      }
       var isEd = (editDate===r.date);
       html+='<div class="hrow'+(r.manual?' manual':'')+'" data-hdt="'+esc(r.date)+'">';
       html+='<div class="hrow-l"><div class="hrow-dt sun">'+m+'/'+d+'('+wd+') '+esc(r.name)+'<span class="htag'+(r.manual?' ed':'')+'">'+(r.manual?'수정됨':(r.wkndSkip?r.wkndTag:(r.kindInfo.separate?'별도':'예상')))+'</span></div>';
-      html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+(wdWorkers.length?' · '+wd+' 근무: '+wdWorkers.join('·')+'과':'')+'</div></div>';
+      html+='<div class="hrow-sub">'+esc(r.kindInfo.label)+(wdWorkers.length?' · '+wd+' 근무: '+wdWorkers.join('·')+'과':'')+esc(nextModeTag)+'</div></div>';
       html+='<div class="hrow-r"><span class="hdoc'+(r.docs.length?'':' allwork')+'">'+esc(docText)+'</span></div></div>';
       if(isEd){
         html+='<div class="bq-box" style="margin-top:-2px;margin-bottom:4px;padding:10px">';
@@ -2395,7 +2429,16 @@ function openHolidaySheet(){
         html+='<div class="tpl-list" style="margin-bottom:8px">'+['1','8','3','7','2','6'].map(function(dc){
           var on=r.docs.indexOf(dc)>=0;
           return '<button type="button" class="tpl-chip'+(on?' on':'')+'" data-hed-doc="'+dc+'">'+dc+'과</button>';
-        }).join('')+'</div>';
+        }).join('')+'<button type="button" class="tpl-chip'+(r.noOff?' on':'')+'" id="btnHolNoOff" style="'+(r.noOff?'':'color:#B3262B;border-color:#F1A19E')+'">휴무 없음(전원 근무)</button></div>';
+        if(!r.kindInfo.separate){
+          var curNm = r.nextMode || (r.noOff ? 'keep' : 'after');
+          html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">다음 공휴일 순번</div>';
+          html+='<div class="tpl-list" style="margin-bottom:8px">'+
+            '<button type="button" class="tpl-chip'+(curNm==='keep'?' on':'')+'" data-hed-next="keep">순번 그대로 유지 ('+esc(r.prevNextDoc)+'과)</button>'+
+            '<button type="button" class="tpl-chip'+(curNm==='advance'?' on':'')+'" data-hed-next="advance">원래 순번 넘어감</button>'+
+            (r.docs.length?'<button type="button" class="tpl-chip'+(curNm==='after'?' on':'')+'" data-hed-next="after">바꾼 과 다음부터</button>':'')+
+          '</div>';
+        }
         html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">근무 인원 기준</div>';
         html+='<div class="tpl-list" style="margin-bottom:8px">'+
           '<button type="button" class="tpl-chip'+(r.kind==='normal'?' on':'')+'" data-hed-kind="normal">정상 (3명 근무)</button>'+
@@ -2445,6 +2488,28 @@ function openHolidaySheet(){
         editDate=(editDate===dtClick)?null:dtClick;
         draw(); return;
       }
+      if(e.target.id==='btnHolNoOff' && editDate){
+        var curRowNo=rows.find(function(x){ return x.date===editDate; });
+        rec.holidayOverrides[editDate]=rec.holidayOverrides[editDate]||{kind:curRowNo?curRowNo.kind:'normal'};
+        rec.holidayOverrides[editDate].docs=[];
+        rec.holidayOverrides[editDate].noOff=true;
+        if(!rec.holidayOverrides[editDate].nextMode || rec.holidayOverrides[editDate].nextMode==='after'){
+          rec.holidayOverrides[editDate].nextMode='keep';
+        }
+        saveRecord('global'); draw();
+        toast('휴무 없음(전원 근무)으로 설정했어요');
+        return;
+      }
+      var nextBtn=e.target.closest('button[data-hed-next]');
+      if(nextBtn && editDate){
+        var curRowN=rows.find(function(x){ return x.date===editDate; });
+        rec.holidayOverrides[editDate]=rec.holidayOverrides[editDate]||{kind:curRowN?curRowN.kind:'normal'};
+        if(!rec.holidayOverrides[editDate].noOff && !Array.isArray(rec.holidayOverrides[editDate].docs)){
+          rec.holidayOverrides[editDate].docs=curRowN?curRowN.docs.slice():[];
+        }
+        rec.holidayOverrides[editDate].nextMode=nextBtn.dataset.hedNext;
+        saveRecord('global'); draw(); return;
+      }
       var docBtn=e.target.closest('button[data-hed-doc]');
       if(docBtn && editDate){
         var curRow=rows.find(function(x){ return x.date===editDate; });
@@ -2453,6 +2518,17 @@ function openHolidaySheet(){
         if(ix>=0) curDocs.splice(ix,1); else curDocs.push(dc);
         rec.holidayOverrides[editDate]=rec.holidayOverrides[editDate]||{kind:curRow?curRow.kind:'normal'};
         rec.holidayOverrides[editDate].docs=curDocs;
+        if(curDocs.length===0){
+          rec.holidayOverrides[editDate].noOff=true;
+          if(!rec.holidayOverrides[editDate].nextMode || rec.holidayOverrides[editDate].nextMode==='after'){
+            rec.holidayOverrides[editDate].nextMode='keep';
+          }
+        } else {
+          delete rec.holidayOverrides[editDate].noOff;
+          if(!rec.holidayOverrides[editDate].nextMode){
+            rec.holidayOverrides[editDate].nextMode='after';
+          }
+        }
         saveRecord('global'); draw(); return;
       }
       var kindBtn=e.target.closest('button[data-hed-kind]');
@@ -2461,6 +2537,8 @@ function openHolidaySheet(){
         rec.holidayOverrides[editDate]=rec.holidayOverrides[editDate]||{};
         rec.holidayOverrides[editDate].kind=newKind;
         delete rec.holidayOverrides[editDate].docs;
+        delete rec.holidayOverrides[editDate].noOff;
+        delete rec.holidayOverrides[editDate].nextMode;
         saveRecord('global'); draw(); return;
       }
       if(e.target.id==='btnHolAuto' && editDate){

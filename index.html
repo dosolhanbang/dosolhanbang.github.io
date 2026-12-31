@@ -2441,7 +2441,7 @@ function computeHolidaySchedule(rec){
         nextMode = (ov.nextMode==='advance') ? 'advance' : 'keep';
       } else {
         docs=ov.docs.slice();
-        nextMode = (ov.nextMode==='after' || ov.nextMode==='defer') ? ov.nextMode : 'swap';
+        nextMode = (ov.nextMode==='swap' || ov.nextMode==='defer' || ov.nextMode==='after') ? ov.nextMode : 'after';
       }
       keepPreview = previewQ(qBefore);
       advancePreview = previewQ(qBefore.length>1 ? qBefore.slice(1).concat([qBefore[0]]) : qBefore);
@@ -2546,7 +2546,7 @@ function openHolidaySheet(){
               '<button type="button" class="tpl-chip'+(curNoNm==='advance'?' on':'')+'" data-hed-next="advance">'+esc(r.prevNextDoc)+'과 차례 건너뛰기</button>'+
             '</div>';
           } else if(r.docs.length){
-            var curDocNm = (r.nextMode==='after' || r.nextMode==='defer') ? r.nextMode : 'swap';
+            var curDocNm = (r.nextMode==='swap' || r.nextMode==='defer' || r.nextMode==='after') ? r.nextMode : 'after';
             var pickedD = r.docs[0];
             html+='<div class="tpl-list" style="margin-bottom:6px">'+
               (pickedD!==r.prevNextDoc?'<button type="button" class="tpl-chip'+(curDocNm==='swap'?' on':'')+'" data-hed-next="swap">'+esc(r.prevNextDoc)+'과↔'+esc(pickedD)+'과 자리 맞바꾸기</button>':'')+

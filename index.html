@@ -2386,9 +2386,24 @@ function computeHolidaySchedule(rec){
     arr.forEach(function(d){ if(set[d]) back.push(d); else stay.push(d); });
     return stay.concat(back);
   }
+  function pairSwap(arr, docsList){
+    var res=arr.slice();
+    if(!docsList.length || !res.length) return res;
+    var target=docsList[0];
+    var pos=res.indexOf(target);
+    if(pos>0){
+      var orig=res[0];
+      res[0]=target;
+      res[pos]=orig;
+    } else if(pos<0){
+      // target is not in current order; just keep orig next
+      return res;
+    }
+    return res.slice(1).concat([res[0]]);
+  }
   function previewQ(arr){
     if(!arr.length) return '';
-    return arr.slice(0, Math.min(2, arr.length)).map(function(x){ return x+'과'; }).join('→');
+    return arr.slice(0, Math.min(3, arr.length)).map(function(x){ return x+'과'; }).join('→');
   }
   return dates.map(function(dt){
     var y=+dt.slice(0,4), m=+dt.slice(5,7), d=+dt.slice(8,10);
@@ -2417,7 +2432,7 @@ function computeHolidaySchedule(rec){
     var qBefore=q.slice();
     var docs=[], manual=hasCustomWorkCount, noOff=false, nextMode='';
     var prevNextDoc = qBefore[0] || order[0];
-    var swapPreview='', afterPreview='', keepPreview='', advancePreview='';
+    var swapPreview='', deferPreview='', afterPreview='', keepPreview='', advancePreview='';
     if(ov && (ov.noOff || Array.isArray(ov.docs))){
       manual=true;
       if(ov.noOff || (Array.isArray(ov.docs) && ov.docs.length===0)){
@@ -2426,11 +2441,12 @@ function computeHolidaySchedule(rec){
         nextMode = (ov.nextMode==='advance') ? 'advance' : 'keep';
       } else {
         docs=ov.docs.slice();
-        nextMode = (ov.nextMode==='after') ? 'after' : 'swap';
+        nextMode = (ov.nextMode==='after' || ov.nextMode==='defer') ? ov.nextMode : 'swap';
       }
       keepPreview = previewQ(qBefore);
       advancePreview = previewQ(qBefore.length>1 ? qBefore.slice(1).concat([qBefore[0]]) : qBefore);
-      swapPreview = previewQ(moveToBack(qBefore, docs));
+      swapPreview = previewQ(pairSwap(qBefore, docs));
+      deferPreview = previewQ(moveToBack(qBefore, docs));
       afterPreview = previewQ(docs.length ? rotateAfter(qBefore, docs[docs.length-1]) : qBefore);
       if(!info.separate){
         if(noOff){
@@ -2440,6 +2456,8 @@ function computeHolidaySchedule(rec){
           // 'keep': leave q unchanged
         } else {
           if(nextMode==='swap'){
+            q=pairSwap(q, docs);
+          } else if(nextMode==='defer'){
             q=moveToBack(q, docs);
           } else {
             // 'after': continue from right after the selected doc
@@ -2457,7 +2475,7 @@ function computeHolidaySchedule(rec){
     }
     var afterNextDoc = q[0] || order[0];
     var afterNextPreview = previewQ(q);
-    return {date:dt, name:name, kind:kind, kindInfo:info, workCount:workCount, docs:docs, manual:manual, noOff:noOff, nextMode:nextMode, prevNextDoc:prevNextDoc, afterNextDoc:afterNextDoc, afterNextPreview:afterNextPreview, swapPreview:swapPreview, afterPreview:afterPreview, keepPreview:keepPreview, advancePreview:advancePreview, wkndSkip:wkndSkip, wkndLabel:(wdIdx===6?'토요 3명 근무':'일요 2명 근무'), wkndTag:(wdIdx===6?'토요':'일요')};
+    return {date:dt, name:name, kind:kind, kindInfo:info, workCount:workCount, docs:docs, manual:manual, noOff:noOff, nextMode:nextMode, prevNextDoc:prevNextDoc, afterNextDoc:afterNextDoc, afterNextPreview:afterNextPreview, swapPreview:swapPreview, deferPreview:deferPreview, afterPreview:afterPreview, keepPreview:keepPreview, advancePreview:advancePreview, wkndSkip:wkndSkip, wkndLabel:(wdIdx===6?'토요 3명 근무':'일요 2명 근무'), wkndTag:(wdIdx===6?'토요':'일요')};
   });
 }
 
@@ -2469,6 +2487,13 @@ function openHolidaySheet(){
     var order=(rec.holidayOrder||'1837').replace(/\s+/g,'').split('').filter(Boolean);
     var rows=computeHolidaySchedule(rec);
     var html='<div class="hintline">근무표에는 자동 적용되지 않으며, 예상 순서 기록용으로만 저장돼요. (설·추석 연휴 3일 제외 · <b>그날 근무자 우선 근무</b>)</div>';
+    html+='<details style="margin:6px 0;background:#F4F9F8;border:1px solid #D6E8E4;border-radius:10px;padding:7px 10px;font-size:12px;color:var(--ink)">'+
+      '<summary style="cursor:pointer;font-weight:900;color:var(--teal-d)">ℹ️ 순번 바꾸기 예시 보기 (8→3→7→1 기준)</summary>'+
+      '<div style="margin-top:6px;line-height:1.6">'+
+        '• <b>자리 맞바꾸기 (8과↔7과)</b>: 2/9 <b>7과</b> → 3/1 3과 → 5/5 <b>8과</b> → 5/13 1과<br>'+
+        '• <b>8과 다음 바로 쉼</b>: 2/9 <b>7과</b> → 3/1 <b>8과</b> → 5/5 3과 → 5/13 1과<br>'+
+        '• <b>7과 다음부터 이어감</b>: 2/9 <b>7과</b> → 3/1 1과 → 5/5 8과 → 5/13 3과'+
+      '</div></details>';
     html+='<div class="bq-box"><div class="bq-head"><span>공휴일 휴무 순서</span><button type="button" class="bq-edit" id="btnHolOrder">⚙️ 순서 설정</button></div>';
     html+='<div class="bq-row">'+order.map(function(d,i){
       return (i?'<span class="bq-arr">→</span>':'')+'<span class="bq-item">'+esc(d)+'과</span>';
@@ -2492,11 +2517,12 @@ function openHolidaySheet(){
       var nextModeTag = '';
       if(r.manual && !r.kindInfo.separate){
         if(r.noOff){
-          if(r.nextMode==='advance') nextModeTag=' · 차례 건너뜀 (다음: '+r.afterNextPreview+')';
-          else nextModeTag=' · 미룸 (다음: '+r.afterNextPreview+')';
+          if(r.nextMode==='advance') nextModeTag=' · '+r.prevNextDoc+'과 차례 건너뜀 (다음: '+r.afterNextPreview+')';
+          else nextModeTag=' · '+r.prevNextDoc+'과 다음으로 미룸';
         } else if(r.docs.length){
-          if(r.nextMode==='swap') nextModeTag=' · 순서 맞바꿈 (다음: '+r.afterNextPreview+')';
-          else nextModeTag=' · 다음 '+r.afterNextPreview+'부터';
+          if(r.nextMode==='swap' && r.docs[0]!==r.prevNextDoc) nextModeTag=' · '+r.prevNextDoc+'과↔'+r.docs[0]+'과 맞바꿈';
+          else if(r.nextMode==='defer') nextModeTag=' · '+r.prevNextDoc+'과 다음 바로 쉼';
+          else if(r.nextMode==='after') nextModeTag=' · '+r.docs[0]+'과 다음부터 이어감';
         }
       }
       var isEd = (editDate===r.date);
@@ -2512,19 +2538,33 @@ function openHolidaySheet(){
           return '<button type="button" class="tpl-chip'+(on?' on':'')+'" data-hed-doc="'+dc+'">'+dc+'과</button>';
         }).join('')+'<button type="button" class="tpl-chip'+(r.noOff?' on':'')+'" id="btnHolNoOff" style="'+(r.noOff?'':'color:#B3262B;border-color:#F1A19E')+'">휴무 없음(전원 근무)</button></div>';
         if(!r.kindInfo.separate){
-          html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">다음 공휴일 순번</div>';
+          html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">이 날 이후 순번 정하기</div>';
           if(r.noOff){
             var curNoNm = (r.nextMode==='advance') ? 'advance' : 'keep';
-            html+='<div class="tpl-list" style="margin-bottom:8px">'+
-              '<button type="button" class="tpl-chip'+(curNoNm==='keep'?' on':'')+'" data-hed-next="keep">미루기 ('+esc(r.keepPreview)+')</button>'+
-              '<button type="button" class="tpl-chip'+(curNoNm==='advance'?' on':'')+'" data-hed-next="advance">차례 건너뛰기 ('+esc(r.advancePreview)+')</button>'+
+            html+='<div class="tpl-list" style="margin-bottom:6px">'+
+              '<button type="button" class="tpl-chip'+(curNoNm==='keep'?' on':'')+'" data-hed-next="keep">'+esc(r.prevNextDoc)+'과 다음으로 미루기</button>'+
+              '<button type="button" class="tpl-chip'+(curNoNm==='advance'?' on':'')+'" data-hed-next="advance">'+esc(r.prevNextDoc)+'과 차례 건너뛰기</button>'+
             '</div>';
           } else if(r.docs.length){
-            var curDocNm = (r.nextMode==='after') ? 'after' : 'swap';
-            html+='<div class="tpl-list" style="margin-bottom:8px">'+
-              '<button type="button" class="tpl-chip'+(curDocNm==='swap'?' on':'')+'" data-hed-next="swap">순서 맞바꾸기 (다음: '+esc(r.swapPreview)+')</button>'+
-              '<button type="button" class="tpl-chip'+(curDocNm==='after'?' on':'')+'" data-hed-next="after">바꾼 과 다음부터 ('+esc(r.afterPreview)+')</button>'+
+            var curDocNm = (r.nextMode==='after' || r.nextMode==='defer') ? r.nextMode : 'swap';
+            var pickedD = r.docs[0];
+            html+='<div class="tpl-list" style="margin-bottom:6px">'+
+              (pickedD!==r.prevNextDoc?'<button type="button" class="tpl-chip'+(curDocNm==='swap'?' on':'')+'" data-hed-next="swap">'+esc(r.prevNextDoc)+'과↔'+esc(pickedD)+'과 자리 맞바꾸기</button>':'')+
+              (pickedD!==r.prevNextDoc?'<button type="button" class="tpl-chip'+(curDocNm==='defer'?' on':'')+'" data-hed-next="defer">'+esc(r.prevNextDoc)+'과 다음 바로 쉼</button>':'')+
+              '<button type="button" class="tpl-chip'+(curDocNm==='after'?' on':'')+'" data-hed-next="after">'+esc(pickedD)+'과 뒤 순서부터 이어감</button>'+
             '</div>';
+          }
+          var nextRows=[];
+          var rIdx=rows.indexOf(r);
+          for(var ri=rIdx+1; ri<rows.length && nextRows.length<3; ri++){
+            if(!rows[ri].kindInfo.separate) nextRows.push(rows[ri]);
+          }
+          if(nextRows.length){
+            var exLine=(+r.date.slice(5,7))+'/'+(+r.date.slice(8,10))+' <b>'+(r.docs.length?r.docs.map(function(x){return x+'과';}).join('·'):'휴무없음')+'</b>';
+            nextRows.forEach(function(nr){
+              exLine+=' → '+(+nr.date.slice(5,7))+'/'+(+nr.date.slice(8,10))+' '+(nr.docs.length?nr.docs.map(function(x){return x+'과';}).join('·'):'휴무없음');
+            });
+            html+='<div style="font-size:11.5px;color:var(--teal-d);background:#F2F8F7;border-radius:8px;padding:6px 8px;margin-bottom:8px">예시: '+exLine+'</div>';
           }
         }
         html+='<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">근무 인원 기준</div>';
@@ -2618,7 +2658,7 @@ function openHolidaySheet(){
           }
         } else {
           delete rec.holidayOverrides[editDate].noOff;
-          if(rec.holidayOverrides[editDate].nextMode!=='after'){
+          if(rec.holidayOverrides[editDate].nextMode!=='after' && rec.holidayOverrides[editDate].nextMode!=='defer'){
             rec.holidayOverrides[editDate].nextMode='swap';
           }
         }

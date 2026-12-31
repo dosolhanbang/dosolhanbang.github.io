@@ -1086,6 +1086,10 @@ function normalizeRecord(r){
   r.holidayOverrides = (r.holidayOverrides && typeof r.holidayOverrides === 'object') ? fbToMap(r.holidayOverrides) : {};
   r.holidayCustom = (r.holidayCustom && typeof r.holidayCustom === 'object') ? fbToMap(r.holidayCustom) : {};
   r.holidayRemoved = (r.holidayRemoved && typeof r.holidayRemoved === 'object') ? fbToMap(r.holidayRemoved) : {};
+  Object.keys(r.holidayOverrides).forEach(function(k){
+    var ov = r.holidayOverrides[k];
+    if(ov && ov.noOff && !Array.isArray(ov.docs)) ov.docs = [];
+  });
   if(r._holInit === undefined){
     if(!r.holidayOverrides['2026-12-25']) r.holidayOverrides['2026-12-25'] = {docs:['7'], kind:'normal'};
     r._holInit = true;
@@ -1920,6 +1924,7 @@ function openAnnualSheet(){
     return (m[1]?'20'+m[1]:'2027')+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
   }
   function draw(){
+    rec=ensureRecord();
     if(pickingDoc){
       var dc=docs.find(function(x){ return x.id===pickingDoc; }) || {id:pickingDoc};
       var quota=(rec.annualQuota[dc.id]!=null)?Number(rec.annualQuota[dc.id]):annualDefaultQuota(dc.id);
@@ -1958,6 +1963,7 @@ function openAnnualSheet(){
       var sbCal=$('sheetBody');
       sbCal.onchange=null;
       sbCal.onclick=function(e){
+        rec=ensureRecord();
         if(e.target.id==='annBack'){ pickingDoc=null; draw(); return; }
         if(e.target.id==='annPrev'){ calYM=addMonths(calYM,-1); draw(); return; }
         if(e.target.id==='annNext'){ calYM=addMonths(calYM,1); draw(); return; }
@@ -2073,6 +2079,7 @@ function openAnnualSheet(){
     openSheet('🏖️ 연차 누적 (시작월~1년)', html);
     var sb=$('sheetBody');
     sb.onchange=function(e){
+      rec=ensureRecord();
       var sy=e.target.closest('select[data-sy]'), sm=e.target.closest('select[data-sm]');
       if(sy || sm){
         var doc=(sy||sm).dataset.sy || (sy||sm).dataset.sm;
@@ -2085,6 +2092,7 @@ function openAnnualSheet(){
       }
     };
     sb.onclick=function(e){
+      rec=ensureRecord();
       var arEditBtn=e.target.closest('button[data-aredit]');
       if(arEditBtn){
         editingArId=arEditBtn.dataset.aredit;
@@ -2389,6 +2397,7 @@ function openHolidaySheet(){
   var rec=ensureRecord();
   var editDate=null;
   function draw(){
+    rec=ensureRecord();
     var order=(rec.holidayOrder||'1837').replace(/\s+/g,'').split('').filter(Boolean);
     var rows=computeHolidaySchedule(rec);
     var html='<div class="hintline">근무표에는 자동 적용되지 않으며, 예상 순서 기록용으로만 저장돼요. (설·추석 연휴 3일 제외 · <b>그날 근무자 우선 근무</b>)</div>';
@@ -2456,6 +2465,7 @@ function openHolidaySheet(){
     openSheet('🔴 공휴일 휴무 순서', html);
     var sb=$('sheetBody');
     sb.onclick=function(e){
+      rec=ensureRecord();
       if(e.target.id==='btnHolOrder'){
         openSheet('🔴 공휴일 순서 설정',
           '<div class="hintline">공휴일 휴무 순서를 입력해 주세요. 당분간 2과가 없으면 1837, 나중에 2과가 오면 18372로 바꾸면 돼요.</div>'+

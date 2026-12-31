@@ -1958,7 +1958,21 @@ function openAnnualSheet(){
         '</button>';
       }
       cHtml+='</div>';
-      cHtml+='<div class="hintline" style="margin-top:8px">'+(dc.id===WARD_DOC_ID?'기록용 연차예요. 근무표에는 반영되지 않아요. ':'')+'달력에서 날짜를 누르면 바로 추가되고, 이미 추가된 날짜를 누르면 취소돼요.</div>';
+      var memoOnlyL=manL.filter(function(lg){ return !parseLogDate(lg); });
+      cHtml+='<div class="bq-box" style="margin-top:10px;padding:10px">'+
+        '<div style="font-size:12px;font-weight:900;color:var(--teal-d);margin-bottom:6px">📝 날짜 없이 한 칸 채우기 (사유·대체 연차)</div>'+
+        '<div style="display:flex;gap:6px;align-items:center">'+
+          '<input type="text" id="annMemoIn" class="reason" maxlength="10" placeholder="예: 병원이전 (비워두면 차감)" style="margin:0;flex:1;padding:7px 9px;font-size:13px">'+
+          '<button type="button" class="primary" id="annMemoAdd" style="padding:7px 11px;border-radius:10px;font-size:12.5px;font-weight:900;border:0;white-space:nowrap;min-height:36px">＋ 1칸 채우기</button>'+
+        '</div>'+
+        (memoOnlyL.length?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+memoOnlyL.map(function(lg){
+          return '<span style="display:inline-flex;align-items:center;gap:4px;background:var(--l-bg);border:1px solid #E7C875;color:#5A3C00;font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px">'+
+            esc(lg.memo||'차감')+
+            '<button type="button" data-ldel="'+esc(lg.id)+'" style="border:0;background:transparent;color:#B3262B;font-weight:900;cursor:pointer;padding:0 2px;font-size:12px" aria-label="삭제">✕</button>'+
+          '</span>';
+        }).join('')+'</div>':'')+
+      '</div>';
+      cHtml+='<div class="hintline" style="margin-top:8px">'+(dc.id===WARD_DOC_ID?'기록용 연차예요. 근무표에는 반영되지 않아요. ':'')+'달력에서 날짜를 누르면 바로 추가·취소되고, 위 칸에서 날짜 없이 사유로 1칸 채울 수도 있어요.</div>';
       openSheet('🏖️ 연차 날짜 선택 ('+esc(annualDocLabel(dc.id))+')', cHtml);
       var sbCal=$('sheetBody');
       sbCal.onchange=null;
@@ -1967,6 +1981,20 @@ function openAnnualSheet(){
         if(e.target.id==='annBack'){ pickingDoc=null; draw(); return; }
         if(e.target.id==='annPrev'){ calYM=addMonths(calYM,-1); draw(); return; }
         if(e.target.id==='annNext'){ calYM=addMonths(calYM,1); draw(); return; }
+        if(e.target.id==='annMemoAdd'){
+          var mv=($('annMemoIn')?$('annMemoIn').value:'').trim() || '차감';
+          rec.annualLogs.push({id:'l_'+Date.now(), doc:pickingDoc, memo:mv});
+          saveRecord('global'); draw();
+          toast('"'+mv+'" 1칸을 채웠어요');
+          return;
+        }
+        var mDel=e.target.closest('button[data-ldel]');
+        if(mDel){
+          rec.annualLogs=rec.annualLogs.filter(function(x){ return x.id!==mDel.dataset.ldel; });
+          saveRecord('global'); draw();
+          toast('채운 칸을 삭제했어요');
+          return;
+        }
         var cell=e.target.closest('button[data-aday]');
         if(cell){
           var dy=+cell.dataset.aday;

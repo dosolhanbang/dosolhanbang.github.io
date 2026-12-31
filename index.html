@@ -1585,6 +1585,15 @@ function dayChangesHtml(key, d, m, docs, tpl){
   var manNote = (m.notes && m.notes[d]) ? m.notes[d].trim() : '';
   if(m.notes && Object.prototype.hasOwnProperty.call(m.notes, d) && m.notes[d]==='') return '';
   var tags=[];
+  var dtStr = key + '-' + String(d).padStart(2, '0');
+  var hRow = computeHolidaySchedule(ensureRecord()).filter(function(r){ return r.date === dtStr; })[0];
+  if(hol || hRow){
+    var workDocs = docs.filter(function(dc){ return dayc[dc.id]==='O'; }).map(function(dc){ return dc.id; });
+    if(workDocs.length){
+      var hasWorkNote = manNote && /과\s*진료/.test(manNote);
+      if(!hasWorkNote) tags.push('<span class="ntag">'+esc(workDocs.join(','))+'과 진료</span>');
+    }
+  }
   if(!hol){
     docs.forEach(function(dc){
       var act=dayc[dc.id]||'', base=tCells[dc.id]||'';
